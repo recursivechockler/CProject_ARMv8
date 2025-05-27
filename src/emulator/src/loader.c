@@ -4,7 +4,6 @@
 #include <string.h>
 
 size_t loader(FILE *file, CPUState *cpu) {
-    // Seek to end to determine file size
     if (fseek(file, 0, SEEK_END) != 0) {
         perror("fseek");
         exit(EXIT_FAILURE);
@@ -20,7 +19,6 @@ size_t loader(FILE *file, CPUState *cpu) {
     }
     rewind(file);
 
-    // Read byte-by-byte into CPUState memory with bounds checking
     for (size_t i = 0; i < (size_t)file_size; i++) {
         int byte = fgetc(file);
         if (byte == EOF) {
@@ -29,9 +27,10 @@ size_t loader(FILE *file, CPUState *cpu) {
         }
         mem_write8(cpu, i, (uint8_t)byte);
     }
-    // Zero-fill the rest of memory
+
     for (size_t i = file_size; i < MEM_SIZE; i++) {
         mem_write8(cpu, i, 0);
     }
+
     return (size_t)file_size;
 }

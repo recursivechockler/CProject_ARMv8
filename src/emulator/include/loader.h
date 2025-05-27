@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MEM_SIZE (2 * 1024 * 1024)
-
+// Loads the binary in file to cpu->mem
+// and returns the size of the file in bytes.
 size_t loader(FILE *file, CPUState *cpu);
 #endif
