@@ -7,10 +7,10 @@
 #define MEM_SIZE (2 * 1024 * 1024)
 
 typedef struct {
-    bool N;
-    bool Z;
-    bool C;
-    bool V;
+    uint8_t N;
+    uint8_t Z;
+    uint8_t C;
+    uint8_t V;
 } PState;
 
 typedef struct {

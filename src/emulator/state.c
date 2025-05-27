@@ -18,7 +18,7 @@ static void check_mem_bounds(uint64_t addr, size_t access_size) {
 
 static void check_mem_alignment(uint64_t addr) {
     if (addr % 4 != 0) {
-        fprint(stderr, "Unaligned 32-bit address at 0x%016llx\n", (unsigned long long)addr);
+        fprintf(stderr, "Unaligned 32-bit address at 0x%016llx\n", (unsigned long long)addr);
         exit(EXIT_FAILURE);
     }
 }
