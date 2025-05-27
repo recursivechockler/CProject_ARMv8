@@ -1,5 +1,5 @@
-#ifndef BINARYLOADER_H
-#define BINARYLOADER_H
+#ifndef LOADER_H
+#define LOADER_H
 
 #include "state.h"
 #include <stdio.h>

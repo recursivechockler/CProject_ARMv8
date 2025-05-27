@@ -1,17 +1,44 @@
-CC      ?= gcc
-CFLAGS  ?= -std=c17 -g\
-	-D_POSIX_SOURCE -D_DEFAULT_SOURCE\
-	-Wall -Werror -pedantic
+# src/Makefile
 
-.SUFFIXES: .c .o
+CC      := gcc
+CFLAGS  := -std=c17 -g \
+            -D_POSIX_SOURCE -D_DEFAULT_SOURCE \
+            -Wall -Werror -pedantic
+
+# We need to include headers under src/emulator/include
+INCLUDE := -Iemulator/include
 
 .PHONY: all clean
 
 all: assemble emulate
 
-assemble: assemble.o
-emulate: emulate.o
+# --------------------------------------------------
+# Part II stub (assembler)
+assemble:
+	$(CC) $(CFLAGS) assembler/assemble.c -o assemble
 
+# --------------------------------------------------
+# Part I emulator
+
+# emulator object files
+EMU_OBJS := main.o loader.o state.o
+
+# Link them into ./emulate
+emulate: $(EMU_OBJS)
+	$(CC) $(CFLAGS) $(INCLUDE) -o emulate $(EMU_OBJS)
+
+# Compile main.c
+main.o: emulator/src/main.c emulator/include/loader.h emulator/include/state.h
+	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/main.c -o main.o
+
+# Compile loader.c
+loader.o: emulator/src/loader.c emulator/include/loader.h emulator/include/state.h
+	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/loader.c -o loader.o
+
+# Compile state.c
+state.o: emulator/src/state.c emulator/include/state.h
+	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/state.c -o state.o
+
+# --------------------------------------------------
 clean:
-	$(RM) *.o assemble emulate
-	
+	rm -f assemble emulate *.o
