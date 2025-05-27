@@ -1,5 +1,4 @@
 #include "binaryloader.h"
-#include "state.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -19,7 +18,7 @@ int main(int argc, char **argv) {
   CPUState cpu;
   init_cpu(&cpu);
 
-  size_t file_size = loader(f, cpu.mem);
+  size_t file_size = loader(f, &cpu);
   fclose(f);
 
   size_t n_words = file_size / 4;
