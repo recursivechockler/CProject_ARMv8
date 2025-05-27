@@ -1,17 +1,14 @@
 #include "loader.h"
+#include "main.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 
 
-// takes in the cpu object so that we can read the contents of mem
-static void write_nonzero_memory(FILE *out, CPUState *cpu, size_t file_size) {
-  // addr is intialised to be at the start of the allocated memory 0, addr is also a unit64 because mem_read takes in unit64
+void output(FILE *out, CPUState *cpu, size_t file_size) {
   for (uint64_t addr = 0; addr < file_size; addr += 4) {
-      // read one 32-bit word (a byte is 8 bits so we increment addr by 4 to get the next 32 bits, memory is stored in bytes
       uint32_t w = mem_read32(cpu, addr);
       if (w != 0) {
-          // print address and the 32-bit word in hex
           fprintf(out, "0x%08llx: %08x\n",
                   (unsigned long long)addr, w);
       }
@@ -61,7 +58,7 @@ int main(int argc, char **argv) {
 
 
   // ←——— HERE is where you dump non-zero memory
-  write_nonzero_memory(out, &cpu, file_size);
+  output(out, &cpu, file_size);
 
   // if they added a file we close it
   if (out != stdout) fclose(out);
