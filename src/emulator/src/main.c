@@ -5,15 +5,7 @@
 #include <stdint.h>
 
 
-void output(FILE *out, CPUState *cpu, size_t file_size) {
-  for (uint64_t addr = 0; addr < file_size; addr += 4) {
-      uint32_t w = mem_read32(cpu, addr);
-      if (w != 0) {
-          fprintf(out, "0x%08llx: 0x%08x\n",
-                  (unsigned long long)addr, w);
-      }
-    }
-  }
+
 
 int main(int argc, char **argv) {
   // standard error checking
@@ -40,32 +32,30 @@ int main(int argc, char **argv) {
   // creates an output file that defaults to terminal
   FILE *out = stdout;
 
-  // checks if they pass a third argument (filename)
+  // checks if they pass a third argument (filename) with string.out format
   if (argc == 3) {
-    //  checks if the user added .out to the name and accounts for the two cases
       char *name = argv[2];
-      if (strlen(name) < 5 ||
-          strcmp(name + strlen(name) - 4, ".out") != 0) {
-          char tmp[512];
-          snprintf(tmp, sizeof tmp, "%s.out", name);
-          name = tmp;
-      }
       out = fopen(name, "w");
-
-      // error checking
-      if (!out) { perror("fopen output"); return EXIT_FAILURE; }
   }
 
 
-  // ←——— HERE is where you dump non-zero memory
-  output(out, &cpu, file_size);
+  // dump non zero memory
+  for (uint64_t addr = 0; addr < file_size; addr += 4) {
+    uint32_t w = mem_read32(&cpu, addr);
+    if (w != 0) {
+        fprintf(out, "0x%08llx: %08x\n",
+                (unsigned long long)addr, w);
+    }
+  }
 
-  // if they added a file we close it
+  // if they added a .out file we close it
   if (out != stdout) fclose(out);
 
-  
-  
   return EXIT_SUCCESS;
 }
+
+// put function inside main
+// remove logic to handle no .out
+// ask chat for decode logic
 
 
