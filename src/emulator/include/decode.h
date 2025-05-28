@@ -13,19 +13,20 @@ typedef enum {
 } OpClass;
 
 typedef enum {
-    ADD,
-    ADDS,
-    SUB,
-    SUBS,
-    AND,
-    BIC,
-    ORR,
-    ORN,
-    EOR,
-    EON,
-    ANDS,
-    BICS
+/* Arithmetic */
+ADD, ADDS, SUB, SUBS,
+/* Logical */
+AND, ANDS, ORR, ORN, EOR, EON, BIC, BICS,
+/* Multiply */
+MADD, MSUB,
 } OpCode;
+
+typedef enum {
+    LSL,
+    LSR,
+    ASR,
+    ROR
+} ShiftType;
 
 typedef struct {
     OpClass opclass;
@@ -33,13 +34,15 @@ typedef struct {
     uint8_t Rd;
     uint8_t Rn;
     uint8_t Rm;
-    // uint8_t Ra;
+    uint8_t Ra;
     uint64_t imm;
     uint8_t sf;
-    // uint8_t shift_type;
-    // uint8_t shift_amount;
+    ShiftType shift_type;
+    uint8_t shift_amount;
     // uint8_t cond;
 } DecodedInstruction;
+
+
 
 void read_dp_immediate(uint32_t raw, DecodedInstruction* d);
 void read_dp_register(uint32_t raw, DecodedInstruction* d);

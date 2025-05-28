@@ -1,4 +1,5 @@
 #include "loader.h"
+#include "decode.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -22,6 +23,8 @@ int main(int argc, char **argv) {
   // loading the binary file into CPUState memory
   size_t file_size = loader(f, &cpu);
   fclose(f);
+
+  
   
   // creates an output file that defaults to terminal
   FILE *out = stdout;
@@ -31,13 +34,35 @@ int main(int argc, char **argv) {
       char *name = argv[2];
       out = fopen(name, "w");
   }
+  fprintf(out, "Testing decode on test file.\n");
+  fprintf(out, "addr         raw       class   opcode    Rd  Rn  Rm  shift  shamt  Ra\n");
+  fprintf(out, "---------------------------------------------------------------------\n");
+  for (uint64_t addr = 0; addr + 4 <= file_size; addr += 4) {
+      uint32_t instr = mem_read32(&cpu, addr);
+      DecodedInstruction d = decode(instr);
 
+      // print only a handful of fields; unused ones will be zero
+      fprintf(out,
+          "0x%08llx  0x%08x  %-7u  %-7u  %3u  %3u  %3u   %1u     %2u    %2u\n",
+          (unsigned long long)addr,
+          instr,
+          d.opclass,
+          d.opcode,
+          d.Rd,
+          d.Rn,
+          d.Rm,
+          d.shift_type,
+          d.shift_amount,
+          d.Ra
+      );
+  }
 
   // dump non zero memory
+  fprintf(out, "Dumping memory...\n");
   for (uint64_t addr = 0; addr < file_size; addr += 4) {
     uint32_t w = mem_read32(&cpu, addr);
     if (w != 0) {
-        fprintf(out, "0x%08llx: %08x\n",
+        fprintf(out, "0x%08llx: 0x%08x\n",
                 (unsigned long long)addr, w);
     }
   }
