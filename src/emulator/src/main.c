@@ -23,8 +23,6 @@ int main(int argc, char **argv) {
   size_t file_size = loader(f, &cpu);
   fclose(f);
   
-  
-
   // creates an output file that defaults to terminal
   FILE *out = stdout;
 
