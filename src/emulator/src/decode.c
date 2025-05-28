@@ -5,6 +5,17 @@ static inline uint32_t extract_bits(uint32_t raw, int start, int end) {
     return (raw & mask) >> start;
 }
 
+void read_dp_register(uint32_t raw, DecodedInstruction* d) {
+    d->Rd = extract_bits(raw, 0, 4);
+    d->Rn = extract_bits(raw, 5, 9);
+    d->Rm = extract_bits(raw, 16, 20);
+    d->sf = extract_bits(raw, 31, 31);
+
+    if (extract_bits(raw, 28, 28) == 0b0) {
+        if (extract_bits(raw, 21, 21)) {}
+    }
+}
+
 DecodedInstruction decode(uint32_t raw) {
     DecodedInstruction d = {0};
 
