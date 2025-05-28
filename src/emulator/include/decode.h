@@ -36,6 +36,12 @@ typedef struct {
     // uint8_t cond;
 } DecodedInstruction;
 
+void read_dp_immediate(uint32_t raw, DecodedInstruction* d);
+void read_dp_register(uint32_t raw, DecodedInstruction* d);
+void read_single_data_transfer(uint32_t raw, DecodedInstruction* d);
+void read_load_literal(uint32_t raw, DecodedInstruction* d);
+void read_branch(uint32_t raw, DecodedInstruction* d);
+
 DecodedInstruction decode(uint32_t raw);
 
 #endif
