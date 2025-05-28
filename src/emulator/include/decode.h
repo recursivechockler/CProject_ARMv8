@@ -7,19 +7,24 @@
 typedef enum {
     DP_IMM,
     DP_REG,
-    LOAD,
-    STORE,
-    BRANCH_UNCOND,
-    BRANCH_REG,
-    BRANCH_COND,
-    HALT
+    LOAD_LITERAL,
+    SINGLE_DATA_TRANSFER,
+    BRANCH
 } OpClass;
 
 typedef enum {
     ADD,
     ADDS,
     SUB,
-    SUBS
+    SUBS,
+    AND,
+    BIC,
+    ORR,
+    ORN,
+    EOR,
+    EON,
+    ANDS,
+    BICS
 } OpCode;
 
 typedef struct {
