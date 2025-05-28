@@ -9,7 +9,7 @@ void output(FILE *out, CPUState *cpu, size_t file_size) {
   for (uint64_t addr = 0; addr < file_size; addr += 4) {
       uint32_t w = mem_read32(cpu, addr);
       if (w != 0) {
-          fprintf(out, "0x%08llx: %08x\n",
+          fprintf(out, "0x%08llx: 0x%08x\n",
                   (unsigned long long)addr, w);
       }
     }
