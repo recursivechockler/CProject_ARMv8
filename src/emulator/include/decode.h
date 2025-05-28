@@ -2,54 +2,78 @@
 #define DECODE_H
 
 #include <stdint.h>
-#include "state.h"
 
 typedef enum {
     DP_IMM,
     DP_REG,
-    LOAD_LITERAL,
-    SINGLE_DATA_TRANSFER,
-    BRANCH
-} OpClass;
+    LOAD_STORE,
+    BRANCH,
+    HALT,
+    UNKNOWN
+} Group;
 
+// Immediate-arithmetic opcodes
 typedef enum {
-/* Arithmetic */
-ADD, ADDS, SUB, SUBS,
-/* Logical */
-AND, ANDS, ORR, ORN, EOR, EON, BIC, BICS,
-/* Multiply */
-MADD, MSUB,
-} OpCode;
+    OP_ADD,
+    OP_ADDS,
+    OP_SUB,
+    OP_SUBS,
+    OP_MOVN,
+    OP_MOVZ,
+    OP_MOVK
+} ImmOpcode;
 
+// Register-based opcodes
 typedef enum {
-    LSL,
-    LSR,
-    ASR,
-    ROR
+    ROP_ADD,
+    ROP_ADDS,
+    ROP_SUB,
+    ROP_SUBS,
+    ROP_AND,
+    ROP_ANDS,
+    ROP_ORR,
+    ROP_ORN,
+    ROP_EOR,
+    ROP_EON,
+    ROP_BIC,
+    ROP_BICS,
+    ROP_MADD,
+    ROP_MSUB
+} RegOpcode;
+
+// Shift types for DP-REG
+typedef enum {
+    SHIFT_LSL = 0,
+    SHIFT_LSR = 1,
+    SHIFT_ASR = 2,
+    SHIFT_ROR = 3
 } ShiftType;
 
 typedef struct {
-    OpClass opclass;
-    OpCode  opcode;
-    uint8_t Rd;
-    uint8_t Rn;
-    uint8_t Rm;
-    uint8_t Ra;
-    uint64_t imm;
-    uint8_t sf;
+    Group group; // Instruction group
+    int8_t sf; // 0=W, 1=X
+
+    // DP-IMM fields
+    ImmOpcode immopc; // which immediate op
+    int8_t Rd, Rn; // regs
+    int64_t imm; // immediate value (possibly shifted)
+    int8_t shift; // 0=none, 1=LSL #12
+
+    // DP-REG fields
+    RegOpcode regopc;
+    int8_t Rd_r, Rn_r, Rm;
     ShiftType shift_type;
-    uint8_t shift_amount;
-    // uint8_t cond;
+    int8_t shift_amount;
+
 } DecodedInstruction;
 
+void setGroup(int32_t raw, DecodedInstruction* d);
 
+void read_dp_imm(int32_t raw, DecodedInstruction* d);
+void read_dp_reg(int32_t raw, DecodedInstruction* d);
+void read_load_store(int32_t raw, DecodedInstruction* d);
+void read_branch(int32_t raw, DecodedInstruction* d);
 
-void read_dp_immediate(uint32_t raw, DecodedInstruction* d);
-void read_dp_register(uint32_t raw, DecodedInstruction* d);
-void read_single_data_transfer(uint32_t raw, DecodedInstruction* d);
-void read_load_literal(uint32_t raw, DecodedInstruction* d);
-void read_branch(uint32_t raw, DecodedInstruction* d);
-
-DecodedInstruction decode(uint32_t raw);
+DecodedInstruction decode(int32_t raw);
 
 #endif

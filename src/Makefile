@@ -40,8 +40,9 @@ state.o: emulator/src/state.c emulator/include/state.h
 	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/state.c -o state.o
 
 # Compile decode.c
-decode.o: emulator/src/decode.c emulator/include/decode.h emulator/include/state.h
+decode.o: emulator/src/decode.c emulator/include/decode.h
 	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/decode.c -o decode.o
+
 # --------------------------------------------------
 clean:
 	rm -f assemble emulate *.o

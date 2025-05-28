@@ -1,81 +1,123 @@
 #include "decode.h"
 #include <stdbool.h>
 
-// simple inclusive‐range bit extractor
-static inline uint32_t bits(uint32_t w, int hi, int lo) {
+static inline int32_t bits(int32_t w, int hi, int lo) {
     return (w >> lo) & ((1u << (hi - lo + 1)) - 1);
 }
 
-void read_dp_immediate(uint32_t raw, DecodedInstruction* d) {}
+void setGroup(int32_t raw, DecodedInstruction* d) {
+    int32_t op0 = bits(raw, 28, 25);
 
-void read_dp_register(uint32_t raw, DecodedInstruction* d) {
-    d->opclass = DP_REG;
+    if      (raw == 0x8a000000u)       d->group = HALT;
+    else if ((op0 & 0b1110) == 0b1000) d->group = DP_IMM;
+    else if ((op0 & 0b0111) == 0b0101) d->group = DP_REG;
+    else if ((op0 & 0b0101) == 0b0100) d->group = LOAD_STORE;
+    else if ((op0 & 0b1110) == 0b1010) d->group = BRANCH;
+    else                               d->group = UNKNOWN;
+}
 
-    uint8_t sf        = bits(raw, 31, 31);
-    uint8_t opc       = bits(raw, 30, 29);
-    uint8_t M         = bits(raw, 28, 28);
-    uint8_t opr4      = bits(raw, 24, 24);  // top bit of opr[3]
-    uint8_t opr0      = bits(raw, 21, 21);  // low bit of opr[0]
-    uint8_t shift_ty  = bits(raw, 23, 22);
-    uint8_t shift_amt = bits(raw, 15, 10);
-    uint8_t rm        = bits(raw, 20, 16);
-    uint8_t rn        = bits(raw,  9,  5);
-    uint8_t rd        = bits(raw,  4,  0);
+void read_dp_imm(int32_t raw, DecodedInstruction* d) {
+    d->sf       = bits(raw, 31, 31);
+    int32_t opi = bits(raw, 24, 22);
 
-    d->sf           = sf;
-    d->Rd           = rd;
-    d->Rn           = rn;
-    d->Rm           = rm;
-    d->shift_type   = (ShiftType)shift_ty;
-    d->shift_amount = shift_amt;
-
-    if (M == 0 && opr4 == 1 && opr0 == 0) {
-        switch (opc) {
-          case 0b00: d->opcode = ADD;  break;
-          case 0b01: d->opcode = ADDS; break;
-          case 0b10: d->opcode = SUB;  break;
-          case 0b11: d->opcode = SUBS; break;
+    // Arithmetic
+    if (opi == 0b010) {
+        switch (bits(raw, 30, 29)) {
+            case 0b00: d->immopc = OP_ADD;  break;
+            case 0b01: d->immopc = OP_ADDS; break;
+            case 0b10: d->immopc = OP_SUB;  break;
+            case 0b11: d->immopc = OP_SUBS; break;
         }
+        d->shift      = bits(raw, 22, 22);
 
-    } else if (M == 0 && opr4 == 0) {
-        bool N = (opr0 != 0);
-        switch (opc) {
-          case 0b00: d->opcode = N ? BIC  : AND;  break;
-          case 0b01: d->opcode = N ? ORN  : ORR;  break;
-          case 0b10: d->opcode = N ? EON  : EOR;  break;
-          case 0b11: d->opcode = N ? BICS : ANDS; break;
+        int32_t imm12 = bits(raw, 21, 10);
+        d->imm        = d->shift ? ((uint64_t)imm12 << 12) : imm12;
+        d->Rn         = bits(raw, 9, 5);
+        d->Rd         = bits(raw, 4, 0);
+    }
+
+    // Wide move
+    else if (opi == 0b101) {
+        int32_t hw    = bits(raw, 22, 21);
+        int32_t imm16 = bits(raw, 20, 5);
+        int64_t op    = (int64_t)imm16 << (hw * 16);
+        d->imm        = op;
+        d->Rd         = bits(raw, 4, 0);
+
+        switch(bits(raw, 30, 29)) {
+            case 0b00: d->immopc = OP_MOVN; break;
+            case 0b10: d->immopc = OP_MOVZ; break;
+            case 0b11: d->immopc = OP_MOVK; break;
         }
+    }
 
-    } else if (M == 1 && bits(raw,24,21) == 0b1000) {
-        uint8_t X  = opr0;
-        uint8_t ra = bits(raw, 16, 20);
-        d->Ra      = ra;
-        d->opcode  = (X==0 ? MADD : MSUB);
-
+    else {
+        d->group = UNKNOWN;
     }
 }
 
-void read_single_data_transfer(uint32_t raw, DecodedInstruction* d) {}
-void read_load_literal(uint32_t raw, DecodedInstruction* d) {}
-void read_branch(uint32_t raw, DecodedInstruction* d) {}
+void read_dp_reg(int32_t raw, DecodedInstruction* d) {
+    d->sf        = bits(raw, 31, 31);
+    int32_t opc  = bits(raw, 30, 29);
+    int32_t M    = bits(raw, 28, 28);
+    int32_t opr4 = bits(raw, 24, 24);
+    int32_t opr0 = bits(raw, 21, 21);
 
-DecodedInstruction decode(uint32_t raw) {
+    d->Rm           = bits(raw, 20, 16);
+    d->shift_type   = (ShiftType)bits(raw, 23, 22);
+    d->shift_amount = bits(raw, 15, 10);
+    d->Rn_r         = bits(raw, 9, 5);
+    d->Rd_r         = bits(raw, 4, 0);
+
+    if (M == 1 && bits(raw, 24, 21) == 0b1000) {
+        int32_t X = bits(raw, 21, 21);
+        d->regopc = X ? ROP_MSUB : ROP_MADD;
+    }
+
+    else if (M == 0 && opr4 == 1 && opr0 == 0) {
+        switch (opc) {
+            case 0b00: d->regopc = ROP_ADD;  break;
+            case 0b01: d->regopc = ROP_ADDS; break;
+            case 0b10: d->regopc = ROP_SUB;  break;
+            case 0b11: d->regopc = ROP_SUBS; break;
+        }
+    }
+
+    else if (M == 0 && opr4 == 0) {
+        bool N = (opr0 != 0);
+        switch (opc) {
+            case 0b00: d->regopc = N ? ROP_BIC  : ROP_AND;  break;
+            case 0b01: d->regopc = N ? ROP_ORN  : ROP_ORR;  break;
+            case 0b10: d->regopc = N ? ROP_EON  : ROP_EOR;  break;
+            case 0b11: d->regopc = N ? ROP_BICS : ROP_ANDS; break;
+        }
+    }
+
+    else {
+        d->group = UNKNOWN;
+    }
+}
+
+void read_load_store(int32_t raw, DecodedInstruction* d) {
+    // Needs to be implemented
+}
+void read_branch(int32_t raw, DecodedInstruction* d) {
+    // Needs to be implemented
+}
+
+DecodedInstruction decode(int32_t raw) {
     DecodedInstruction d = {0};
 
-    // Case: DP (Immediate)
-    if (bits(raw, 28, 26) == 0b100) read_dp_immediate(raw, &d);
-
-    // Case: DP (Register)
-    else if (bits(raw, 27, 25) == 0b101) read_dp_register(raw, &d);
+    setGroup(raw, &d);
     
-    // Case: Single Data Transfer
-    else if (bits(raw, 29, 26) == 0b1110) read_single_data_transfer(raw, &d);
-    
-    // Case: Load Literal
-    else if (bits(raw, 29, 26) == 0b0110) read_load_literal(raw, &d);
-
-    // Branch
-    else if (bits(raw, 29, 26) == 0b0101) read_branch(raw, &d);
+    switch(d.group) {
+        case DP_IMM:     read_dp_imm(raw, &d);     break;
+        case DP_REG:     read_dp_reg(raw, &d);     break;
+        case LOAD_STORE: read_load_store(raw, &d); break;
+        case BRANCH:     read_branch(raw, &d);     break;
+        case HALT:                                 break;
+        case UNKNOWN:                              break;
+    }
 
     return d;
 }
