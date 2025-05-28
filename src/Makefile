@@ -1,9 +1,9 @@
 # src/Makefile
 
 CC      := gcc
-CFLAGS  := -std=c17 -g \
+CFLAGS  := -std=gnu17 -g \
             -D_POSIX_SOURCE -D_DEFAULT_SOURCE \
-            -Wall -Werror -pedantic
+            -Wall -Werror
 
 # We need to include headers under src/emulator/include
 INCLUDE := -Iemulator/include
@@ -28,7 +28,7 @@ emulate: $(EMU_OBJS)
 	$(CC) $(CFLAGS) $(INCLUDE) -o emulate $(EMU_OBJS)
 
 # Compile main.c
-main.o: emulator/src/main.c emulator/include/loader.h emulator/include/state.h
+main.o: emulator/src/main.c emulator/include/loader.h emulator/include/state.h emulator/include/decode.h
 	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/main.c -o main.o
 
 # Compile loader.c
