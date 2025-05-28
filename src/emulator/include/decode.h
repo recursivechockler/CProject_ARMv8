@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "state.h"
 
-typdef enum {
+typedef enum {
     DP_IMM,
     DP_REG,
     LOAD,
@@ -22,7 +22,7 @@ typedef enum {
     SUBS
 } OpCode;
 
-typdef struct {
+typedef struct {
     OpClass opclass;
     OpCode  opcode;
     uint8_t Rd;

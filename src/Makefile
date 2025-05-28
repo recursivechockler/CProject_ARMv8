@@ -21,7 +21,7 @@ assemble:
 # Part I emulator
 
 # emulator object files
-EMU_OBJS := main.o loader.o state.o
+EMU_OBJS := main.o loader.o state.o decode.o
 
 # Link them into ./emulate
 emulate: $(EMU_OBJS)
@@ -39,6 +39,9 @@ loader.o: emulator/src/loader.c emulator/include/loader.h emulator/include/state
 state.o: emulator/src/state.c emulator/include/state.h
 	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/state.c -o state.o
 
+# Compile decode.c
+decode.o emulator/src/decode.c emulator/include/decode.h emulator/include/state.h
+	$(CC) $(CFLAGS) $(INCLUDE) -c emulator/src/decode.c -o decode.o 
 # --------------------------------------------------
 clean:
 	rm -f assemble emulate *.o
