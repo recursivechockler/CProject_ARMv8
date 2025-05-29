@@ -58,6 +58,22 @@ typedef enum {
     LITERAL = 4
 } AdressingMode;
 
+typedef enum {
+    EQ = 0b0000,
+    NE = 0b0001,
+    GE = 0b1010,
+    LT = 0b1011,
+    GT = 0b1100,
+    LE = 0b1101,
+    AL = 0b1110
+} Condition;
+
+typedef enum {
+    OFFSET,
+    DIRECT
+} BranchType;
+
+
 typedef struct {
     Group group; // Instruction group
     int8_t sf; // 0=W, 1=X
@@ -87,14 +103,11 @@ typedef struct {
     int16_t simm9; // Pre/Post index signed 9 bit integer
     int16_t imm12; // Unsigned Offset 
 
-
-
-
-
-    // Load literal fields
-    
-    
-
+    //Branch fields
+    BranchType branchType;
+    Condition condition;
+    int64_t offset;
+    int8_t XnB;
 } DecodedInstruction;
 
 void setGroup(int32_t raw, DecodedInstruction* d);

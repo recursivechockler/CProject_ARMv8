@@ -1,5 +1,7 @@
 #include "loader.h"
 #include "decode.h"
+#include "state.h"
+#include "execute.c"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -27,9 +29,26 @@ int main(int argc, char **argv) {
     CPUState cpu;
     init_cpu(&cpu);
 
+
     // loading the binary file into CPUState memory
     size_t file_size = loader(f, &cpu);
     fclose(f);
+
+    // implement fde cycle
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     // creates an output file that defaults to terminal
     FILE *out = stdout;
@@ -49,7 +68,6 @@ int main(int argc, char **argv) {
 
     // if they added a .out file we close it
     if (out != stdout) fclose(out);
-
 
     return EXIT_SUCCESS;
 }
