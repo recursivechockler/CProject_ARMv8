@@ -34,9 +34,9 @@ int main(int argc, char **argv) {
     size_t file_size = loader(f, &cpu);
     fclose(f);
 
-    // implement fde cycle
+    bool running = true
 
-    while (true) {
+    do {
         // FETCH
         uint32_t raw = mem_read32(&cpu, cpu.PC)
 
@@ -44,15 +44,9 @@ int main(int argc, char **argv) {
         DecodedInstruction d = decode(raw)
 
         // EXECUTE
-        execute(&cpu, &d)
+        running = !execute(&cpu, &d)
 
-        if (d.group != BRANCH && d.group != HALT) { // ask about branch
-            cpu.PC += 4
-        }
-        else if (d.group == HALT) {
-            break
-        }
-    }
+    } while (running)
 
     // creates an output file that defaults to terminal
     FILE *out = stdout;
