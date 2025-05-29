@@ -49,6 +49,21 @@ typedef enum {
     SHIFT_ROR = 3
 } ShiftType;
 
+typedef enum {
+    EQ,
+    NE,
+    GE,
+    LT,
+    GT,
+    LE,
+    AL
+} Condition;
+
+typedef enum {
+    OFFSET,
+    DIRECT
+} BranchType;
+
 typedef struct {
     Group group; // Instruction group
     int8_t sf; // 0=W, 1=X
@@ -65,7 +80,13 @@ typedef struct {
     ShiftType shift_type;
     int8_t shift_amount;
 
+    //Branch fields
+    BranchType branchType;
+    Condition condition;
+    int64_t offset;
+    int8_t XnB;
 } DecodedInstruction;
+
 
 void setGroup(int32_t raw, DecodedInstruction* d);
 
