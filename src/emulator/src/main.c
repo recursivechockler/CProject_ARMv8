@@ -36,19 +36,23 @@ int main(int argc, char **argv) {
 
     // implement fde cycle
 
+    while (true) {
+        // FETCH
+        uint32_t raw = mem_read32(&cpu, cpu.PC)
 
+        // DECODE
+        DecodedInstruction d = decode(raw)
 
+        // EXECUTE
+        execute(&cpu, &d)
 
-
-
-
-
-
-
-
-
-
-
+        if (d.group != BRANCH && d.group != HALT) { // ask about branch
+            cpu.PC += 4
+        }
+        else if (d.group == HALT) {
+            break
+        }
+    }
 
     // creates an output file that defaults to terminal
     FILE *out = stdout;
