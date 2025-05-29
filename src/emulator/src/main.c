@@ -12,19 +12,25 @@ typedef struct {
     const char *name;
 } TestCase;
 
-int main(int argc, char **argv) {
+FILE* open_binary_file(int argc, char **argv) {
     // standard error checking
     if (argc < 2 || argc > 3) {
         fprintf(stderr, "Usage: %s <binary-file> (optional: <output-file>)", argv[0]);
-        return EXIT_FAILURE;
+        exit(EXIT_FAILURE);
     }
 
     FILE *f = fopen(argv[1], "rb");
     if (!f) {
         perror("fopen");
-        return EXIT_FAILURE;
-    } // make into function that either returns failure or a file
+        exit(EXIT_FAILURE);
+    }
 
+    return f;
+}
+
+int main(int argc, char **argv) {
+    FILE *f = open_binary_file(argc, argv);
+    
     // initialising the CPU
     CPUState cpu;
     init_cpu(&cpu);
