@@ -23,30 +23,28 @@ int main(int argc, char **argv) {
     if (!f) {
         perror("fopen");
         return EXIT_FAILURE;
-    }
+    } // make into function that either returns failure or a file
 
     // initialising the CPU
     CPUState cpu;
     init_cpu(&cpu);
 
-
     // loading the binary file into CPUState memory
     size_t file_size = loader(f, &cpu);
     fclose(f);
 
-    bool running = true
+    // fde cycle
 
-    do {
-        // FETCH
-        uint32_t raw = mem_read32(&cpu, cpu.PC)
+    while (1) {
+        // fetch
+        uint32_t raw = mem_read32(&cpu, cpu.PC);
 
-        // DECODE
-        DecodedInstruction d = decode(raw)
+        // decode
+        DecodedInstruction d = decode(raw);
 
-        // EXECUTE
-        running = !execute(&cpu, &d)
-
-    } while (running)
+        // execute
+        if (!execute(&cpu, &d)) break;
+    }
 
     // creates an output file that defaults to terminal
     FILE *out = stdout;
@@ -67,7 +65,7 @@ int main(int argc, char **argv) {
     // if they added a .out file we close it
     if (out != stdout) fclose(out);
 
-    return EXIT_SUCCESS;
+    return EXIT_SUCCESS; // compartmentalise as well
 }
 
 
