@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Loads the binary in file to cpu->mem
-// and returns the size of the file in bytes.
-size_t loader(FILE *file, CPUState *cpu);
+void load(FILE *file, CPUState *cpu);
+
 #endif

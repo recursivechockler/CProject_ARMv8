@@ -1,5 +1,30 @@
 #include "decode.h"
 #include <stdbool.h>
+#include <stdio.h>
+
+static inline uint32_t bits(uint32_t w, int hi, int lo);
+void setGroup(uint32_t raw, DecodedInstruction* d);
+void read_dp_imm(uint32_t raw, DecodedInstruction* d);
+void read_dp_reg(uint32_t raw, DecodedInstruction* d);
+void read_load_store(uint32_t raw, DecodedInstruction* d);
+void read_branch(uint32_t raw, DecodedInstruction* d);
+
+DecodedInstruction decode(uint32_t raw) {
+    DecodedInstruction d = {0};
+
+    setGroup(raw, &d);
+    
+    switch(d.group) {
+        case DP_IMM:     read_dp_imm(raw, &d);     break;
+        case DP_REG:     read_dp_reg(raw, &d);     break;
+        case LOAD_STORE: read_load_store(raw, &d); break;
+        case BRANCH:     read_branch(raw, &d);     break;
+        case HALT:                                 break;
+        case UNKNOWN:                              break;
+    }
+
+    return d;
+}
 
 static inline uint32_t bits(uint32_t w, int hi, int lo) {
     return (w >> lo) & ((1u << (hi - lo + 1)) - 1);
@@ -7,18 +32,18 @@ static inline uint32_t bits(uint32_t w, int hi, int lo) {
 
 void setGroup(uint32_t raw, DecodedInstruction* d) {
     uint32_t op0 = bits(raw, 28, 25);
+    d->group = UNKNOWN;
 
     if      (raw == 0x8a000000u)       d->group = HALT;
-    else if ((op0 & 0b1110) == 0b1000) d->group = DP_IMM;
+    else if ((op0 & 0b1110) == 0b1000) d->group = DP_IMM; 
     else if ((op0 & 0b0111) == 0b0101) d->group = DP_REG;
     else if ((op0 & 0b0101) == 0b0100) d->group = LOAD_STORE;
     else if ((op0 & 0b1110) == 0b1010) d->group = BRANCH;
-    else                               d->group = UNKNOWN;
 }
 
 void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
     d->sf       = bits(raw, 31, 31);
-    uint32_t opi = bits(raw, 24, 22);
+    uint32_t opi = bits(raw, 25, 23);
 
     // Arithmetic
     if (opi == 0b010) {
@@ -34,6 +59,7 @@ void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
         d->imm        = d->shift ? ((uint64_t)imm12 << 12) : imm12;
         d->Rn         = bits(raw, 9, 5);
         d->Rd         = bits(raw, 4, 0);
+        return;
     }
 
     // Wide move
@@ -48,6 +74,7 @@ void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
             case 0b10: d->immopc = OP_MOVZ; break;
             case 0b11: d->immopc = OP_MOVK; break;
         }
+        return;
     }
 
     else {
@@ -169,19 +196,3 @@ void read_branch(uint32_t raw, DecodedInstruction* d) {
     }
 }
 
-DecodedInstruction decode(uint32_t raw) {
-    DecodedInstruction d = {0};
-
-    setGroup(raw, &d);
-    
-    switch(d.group) {
-        case DP_IMM:     read_dp_imm(raw, &d);     break;
-        case DP_REG:     read_dp_reg(raw, &d);     break;
-        case LOAD_STORE: read_load_store(raw, &d); break;
-        case BRANCH:     read_branch(raw, &d);     break;
-        case HALT:                                 break;
-        case UNKNOWN:                              break;
-    }
-
-    return d;
-}
