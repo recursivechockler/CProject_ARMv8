@@ -99,8 +99,61 @@ void read_dp_reg(int32_t raw, DecodedInstruction* d) {
 }
 
 void read_load_store(int32_t raw, DecodedInstruction* d) {
+
+
+    d->sf = bits(raw, 30, 30);
+    d->Rt = bits(raw, 0,4);
+
+    // Load Literal case (extract simm19)
+    if (bits(raw,31,31) == 0b0) {
+        d->adressing_mode = LITERAL;
+        d->simm19 = bits(raw,5,23);
+    }
+
+    // Single Data Transfer case (extract xn)
+    else {
+
+        d->SDT_xn = bits(raw,5,9);
+
+        // Unsigned Offset case (checking if U bit ==1) (extract imm12)
+        if (bits(raw,24,24) == 0b1) {
+
+            d->adressing_mode = UNSIGNED_OFFSET;
+            d->imm12 = bits(raw, 10, 21);
+
+        }
+
+        // Pre/Post index caes (if the 21st bit is 0) (extract simm9)
+        else if (bits(raw,21,21) == 0b0) {
+
+            d->simm9 = bits(raw, 12, 20);
+
+            // PRE index (checking the I bit == 1)
+            if (bits(raw, 11, 11) == 0b1) {
+                d->adressing_mode = PRE_INDEXED;    
+            }
+            
+            // POST indexed
+            else {
+                d->adressing_mode = POST_INDEXED;
+            }
+        }
+        
+        // Register Offset (extract xm )
+        else {
+            d->adressing_mode = REGISTER_OFFSET;
+            d->xm = bits(raw,16,20);
+        }
+        
+    }
+    
     // Needs to be implemented
+    // add fields for (single data transfer, load literal) decoded instruction
+    // use 31st bit to determine if (signle data transfer or load literal)
+    // set the fields in the read load store function according to the type
+    // create shifting function (three parameters: 32/64 bit mode, lsl,lsr,asr,ror, raw 64 bit integer)
 }
+
 void read_branch(int32_t raw, DecodedInstruction* d) {
     int8_t type = bits(raw, 30, 31);
     d->condition = AL;

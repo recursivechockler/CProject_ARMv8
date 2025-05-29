@@ -6,6 +6,12 @@
 #include <stdlib.h>
 #include <stdint.h>
 
+typedef struct {
+    uint32_t instr;
+    AdressingMode expected;
+    const char *name;
+} TestCase;
+
 int main(int argc, char **argv) {
     // standard error checking
     if (argc < 2 || argc > 3) {
