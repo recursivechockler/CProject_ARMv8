@@ -102,7 +102,23 @@ void read_load_store(int32_t raw, DecodedInstruction* d) {
     // Needs to be implemented
 }
 void read_branch(int32_t raw, DecodedInstruction* d) {
-    // Needs to be implemented
+    int8_t type = bits(raw, 30, 31);
+    d->condition = AL;
+    switch (type) {
+        case 0b00:
+            d->offset = bits(raw, 0, 25) * 4;
+            d->branchType = OFFSET;
+            break;
+        case 0b01:
+            d->condition = (Condition)bits(raw, 0, 3);
+            d->offset = bits(raw, 5, 23);
+            d->branchType = OFFSET;
+            break;
+        case 0b11:
+            d->XnB = bits(raw, 5, 9);
+            d->branchType = DIRECT;
+            break;
+    }
 }
 
 DecodedInstruction decode(int32_t raw) {

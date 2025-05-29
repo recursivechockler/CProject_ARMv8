@@ -50,13 +50,13 @@ typedef enum {
 } ShiftType;
 
 typedef enum {
-    EQ,
-    NE,
-    GE,
-    LT,
-    GT,
-    LE,
-    AL
+    EQ = 0b0000,
+    NE = 0b0001,
+    GE = 0b1010,
+    LT = 0b1011,
+    GT = 0b1100,
+    LE = 0b1101,
+    AL = 0b1110
 } Condition;
 
 typedef enum {
@@ -86,7 +86,6 @@ typedef struct {
     int64_t offset;
     int8_t XnB;
 } DecodedInstruction;
-
 
 void setGroup(int32_t raw, DecodedInstruction* d);
 
