@@ -78,6 +78,10 @@ void execute_branch(CPUState *cpu, DecodedInstruction *d) {
             cpu->PC += d->offset;
         }
         break;
+    default:
+        fprintf(stderr, "Unsuported Branch condition %d at PC=0x%016llx\n",
+            d->condition, (unsigned long long)cpu->PC);
+        exit(EXIT_FAILURE);
     }
 }
 
