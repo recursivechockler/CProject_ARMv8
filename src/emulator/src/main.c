@@ -1,7 +1,5 @@
 #include "loader.h"
-#include "decode.h"
-#include "state.h"
-#include "execute.c"
+#include "execute.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
