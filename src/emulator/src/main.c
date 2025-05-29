@@ -34,21 +34,19 @@ int main(int argc, char **argv) {
     size_t file_size = loader(f, &cpu);
     fclose(f);
 
-    // implement fde cycle
+    bool running = true
 
+    do {
+        // FETCH
+        uint32_t raw = mem_read32(&cpu, cpu.PC)
 
+        // DECODE
+        DecodedInstruction d = decode(raw)
 
+        // EXECUTE
+        running = !execute(&cpu, &d)
 
-
-
-
-
-
-
-
-
-
-
+    } while (running)
 
     // creates an output file that defaults to terminal
     FILE *out = stdout;
