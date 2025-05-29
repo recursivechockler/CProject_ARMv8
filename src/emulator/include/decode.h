@@ -49,6 +49,15 @@ typedef enum {
     SHIFT_ROR = 3
 } ShiftType;
 
+// adressing modes for Read_Load_Store
+typedef enum {
+    UNSIGNED_OFFSET = 0,
+    PRE_INDEXED = 1,
+    POST_INDEXED = 2,
+    REGISTER_OFFSET = 3,
+    LITERAL = 4
+} AdressingMode;
+
 typedef struct {
     Group group; // Instruction group
     int8_t sf; // 0=W, 1=X
@@ -64,6 +73,27 @@ typedef struct {
     int8_t Rd_r, Rn_r, Rm;
     ShiftType shift_type;
     int8_t shift_amount;
+
+    // Read_Load_Store fields
+    int8_t Rt; // target register (data could be stored here or loaded)
+    AdressingMode adressing_mode; // stores the addressing mode
+
+    // Load_Literal
+    int32_t simm19; // signed 19 bit value 
+
+    // Single_Data_Transfer
+    int8_t SDT_xn;
+    int8_t xm; // Register Offset
+    int16_t simm9; // Pre/Post index signed 9 bit integer
+    int16_t imm12; // Unsigned Offset 
+
+
+
+
+
+    // Load literal fields
+    
+    
 
 } DecodedInstruction;
 
