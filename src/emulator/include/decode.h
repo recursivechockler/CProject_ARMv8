@@ -66,6 +66,9 @@ typedef struct {
     int8_t shift_amount;
 
 } DecodedInstruction;
+ffejfeojfe
+
+
 
 void setGroup(int32_t raw, DecodedInstruction* d);
 
