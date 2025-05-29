@@ -42,7 +42,25 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
                 cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg);
             }
             break;
-        // WIDE MOVE FUNCTIONS TOO
+        case OP_MOVN:
+            cpu_set_reg(cpu, d->Rd, ~d->imm);
+            break;
+    
+          case OP_MOVZ:
+            cpu_set_reg(cpu, d->Rd, d->imm);
+            break;
+    
+          case OP_MOVK: {
+            uint64_t old = cpu_get_reg(cpu, d->Rd);
+            uint64_t mask = (uint64_t)d->imm;
+            cpu_set_reg(cpu, d->Rd, (old & ~mask) | mask);
+            break;
+          }
+    
+          default:
+            fprintf(stderr, "Unsupported DP-IMM opcode %d at PC=0x%016llx\n",
+                    d->immopc, (unsigned long long)cpu->PC);
+            exit(EXIT_FAILURE);
     }
 }
 void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {}
