@@ -2,6 +2,25 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amount, uint8_t sf) {
+    if (amount == 0) return value;
+    switch (type) {
+        case SHIFT_LSL:
+            return value << amount;
+        case SHIFT_LSR:
+            return value >> amount;
+        case SHIFT_ASR:
+            if (sf) return (uint64_t)((int64_t)value >> amount);
+            else   return (uint64_t)((int32_t)value >> amount);
+        case SHIFT_ROR: {
+            uint8_t width = sf ? 64 : 32;
+            amount %= width;
+            return (value >> amount) | (value << (width - amount));
+        }
+    }
+    return value; // fallback
+}
+
 void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
     uint64_t result;
     uint64_t op1 = cpu_get_reg(cpu, d->Rn);
