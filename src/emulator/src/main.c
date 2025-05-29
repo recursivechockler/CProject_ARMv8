@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
     size_t file_size = loader(f, &cpu);
     fclose(f);
 
+<<<<<<< src/emulator/src/main.c
     // fde cycle
 
     while (1) {
