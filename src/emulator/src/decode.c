@@ -1,12 +1,12 @@
 #include "decode.h"
 #include <stdbool.h>
 
-static inline int32_t bits(int32_t w, int hi, int lo) {
+static inline uint32_t bits(uint32_t w, int hi, int lo) {
     return (w >> lo) & ((1u << (hi - lo + 1)) - 1);
 }
 
-void setGroup(int32_t raw, DecodedInstruction* d) {
-    int32_t op0 = bits(raw, 28, 25);
+void setGroup(uint32_t raw, DecodedInstruction* d) {
+    uint32_t op0 = bits(raw, 28, 25);
 
     if      (raw == 0x8a000000u)       d->group = HALT;
     else if ((op0 & 0b1110) == 0b1000) d->group = DP_IMM;
@@ -16,9 +16,9 @@ void setGroup(int32_t raw, DecodedInstruction* d) {
     else                               d->group = UNKNOWN;
 }
 
-void read_dp_imm(int32_t raw, DecodedInstruction* d) {
+void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
     d->sf       = bits(raw, 31, 31);
-    int32_t opi = bits(raw, 24, 22);
+    uint32_t opi = bits(raw, 24, 22);
 
     // Arithmetic
     if (opi == 0b010) {
@@ -30,7 +30,7 @@ void read_dp_imm(int32_t raw, DecodedInstruction* d) {
         }
         d->shift      = bits(raw, 22, 22);
 
-        int32_t imm12 = bits(raw, 21, 10);
+        uint32_t imm12 = bits(raw, 21, 10);
         d->imm        = d->shift ? ((uint64_t)imm12 << 12) : imm12;
         d->Rn         = bits(raw, 9, 5);
         d->Rd         = bits(raw, 4, 0);
@@ -39,9 +39,8 @@ void read_dp_imm(int32_t raw, DecodedInstruction* d) {
     // Wide move
     else if (opi == 0b101) {
         int32_t hw    = bits(raw, 22, 21);
-        int32_t imm16 = bits(raw, 20, 5);
-        int64_t op    = (int64_t)imm16 << (hw * 16);
-        d->imm        = op;
+        uint32_t imm16 = bits(raw, 20, 5);
+        d->imm        = (uint64_t)imm16 << (hw * 16);
         d->Rd         = bits(raw, 4, 0);
 
         switch(bits(raw, 30, 29)) {
@@ -56,12 +55,12 @@ void read_dp_imm(int32_t raw, DecodedInstruction* d) {
     }
 }
 
-void read_dp_reg(int32_t raw, DecodedInstruction* d) {
+void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
     d->sf        = bits(raw, 31, 31);
-    int32_t opc  = bits(raw, 30, 29);
-    int32_t M    = bits(raw, 28, 28);
-    int32_t opr4 = bits(raw, 24, 24);
-    int32_t opr0 = bits(raw, 21, 21);
+    uint32_t opc  = bits(raw, 30, 29);
+    uint32_t M    = bits(raw, 28, 28);
+    uint32_t opr4 = bits(raw, 24, 24);
+    uint32_t opr0 = bits(raw, 21, 21);
 
     d->Rm           = bits(raw, 20, 16);
     d->shift_type   = (ShiftType)bits(raw, 23, 22);
@@ -70,7 +69,7 @@ void read_dp_reg(int32_t raw, DecodedInstruction* d) {
     d->Rd_r         = bits(raw, 4, 0);
 
     if (M == 1 && bits(raw, 24, 21) == 0b1000) {
-        int32_t X = bits(raw, 21, 21);
+        uint32_t X = bits(raw, 21, 21);
         d->regopc = X ? ROP_MSUB : ROP_MADD;
     }
 
@@ -98,7 +97,7 @@ void read_dp_reg(int32_t raw, DecodedInstruction* d) {
     }
 }
 
-void read_load_store(int32_t raw, DecodedInstruction* d) {
+void read_load_store(uint32_t raw, DecodedInstruction* d) {
 
 
     d->sf = bits(raw, 30, 30);
@@ -146,37 +145,31 @@ void read_load_store(int32_t raw, DecodedInstruction* d) {
         }
         
     }
-    
-    // Needs to be implemented
-    // add fields for (single data transfer, load literal) decoded instruction
-    // use 31st bit to determine if (signle data transfer or load literal)
-    // set the fields in the read load store function according to the type
-    // create shifting function (three parameters: 32/64 bit mode, lsl,lsr,asr,ror, raw 64 bit integer)
 }
 
-void read_branch(int32_t raw, DecodedInstruction* d) {
-    int8_t type = bits(raw, 30, 31);
+void read_branch(uint32_t raw, DecodedInstruction* d) {
+    uint8_t type = bits(raw, 30, 31);
     d->condition = AL;
     switch (type) {
         case 0b00:
-            d->offset = (bits(raw, 0, 25) << (64 - 26) 
-                >> (64 - 26)) * 4;
+            uint32_t imm26 = bits(raw, 25, 0);
+            d->offset = ((int64_t)imm26 << 38) >> 36;
             d->branchType = OFFSET;
             break;
         case 0b01:
-            d->condition = (Condition)bits(raw, 0, 3);
-            d->offset = (bits(raw, 5, 23) << (64 - 19)
-                >> (64 - 19)) * 4;
+            d->condition = (Condition)bits(raw, 3, 0);
+            uint32_t imm19 = bits(raw, 23, 5);
+            d->offset = ((int64_t)imm19 << 45) >> 43;
             d->branchType = OFFSET;
             break;
         case 0b11:
-            d->XnB = bits(raw, 5, 9);
+            d->XnB = bits(raw, 9, 5);
             d->branchType = DIRECT;
             break;
     }
 }
 
-DecodedInstruction decode(int32_t raw) {
+DecodedInstruction decode(uint32_t raw) {
     DecodedInstruction d = {0};
 
     setGroup(raw, &d);

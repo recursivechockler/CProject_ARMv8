@@ -76,47 +76,47 @@ typedef enum {
 
 typedef struct {
     Group group; // Instruction group
-    int8_t sf; // 0=W, 1=X
+    uint8_t sf; // 0=W, 1=X
 
     // DP-IMM fields
     ImmOpcode immopc; // which immediate op
-    int8_t Rd, Rn; // regs
-    int64_t imm; // immediate value (possibly shifted)
-    int8_t shift; // 0=none, 1=LSL #12
+    uint8_t Rd, Rn; // regs
+    uint64_t imm; // immediate value (possibly shifted)
+    uint8_t shift; // 0=none, 1=LSL #12
 
     // DP-REG fields
     RegOpcode regopc;
-    int8_t Rd_r, Rn_r, Rm;
+    uint8_t Rd_r, Rn_r, Rm;
     ShiftType shift_type;
-    int8_t shift_amount;
+    uint8_t shift_amount;
 
     // Read_Load_Store fields
-    int8_t Rt; // target register (data could be stored here or loaded)
+    uint8_t Rt; // target register (data could be stored here or loaded)
     AdressingMode adressing_mode; // stores the addressing mode
 
     // Load_Literal
     int32_t simm19; // signed 19 bit value 
 
     // Single_Data_Transfer
-    int8_t SDT_xn;
-    int8_t xm; // Register Offset
+    uint8_t SDT_xn;
+    uint8_t xm; // Register Offset
     int16_t simm9; // Pre/Post index signed 9 bit integer
-    int16_t imm12; // Unsigned Offset 
+    uint16_t imm12; // Unsigned Offset 
 
     //Branch fields
     BranchType branchType;
     Condition condition;
     int64_t offset;
-    int8_t XnB;
+    uint8_t XnB;
 } DecodedInstruction;
 
-void setGroup(int32_t raw, DecodedInstruction* d);
+void setGroup(uint32_t raw, DecodedInstruction* d);
 
-void read_dp_imm(int32_t raw, DecodedInstruction* d);
-void read_dp_reg(int32_t raw, DecodedInstruction* d);
-void read_load_store(int32_t raw, DecodedInstruction* d);
-void read_branch(int32_t raw, DecodedInstruction* d);
+void read_dp_imm(uint32_t raw, DecodedInstruction* d);
+void read_dp_reg(uint32_t raw, DecodedInstruction* d);
+void read_load_store(uint32_t raw, DecodedInstruction* d);
+void read_branch(uint32_t raw, DecodedInstruction* d);
 
-DecodedInstruction decode(int32_t raw);
+DecodedInstruction decode(uint32_t raw);
 
 #endif
