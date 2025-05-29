@@ -63,7 +63,96 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
             exit(EXIT_FAILURE);
     }
 }
-void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {}
+
+void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
+    uint64_t op1 = cpu_get_reg(cpu, d->Rn_r);
+    uint64_t op2_raw = cpu_get_reg(cpu, d->Rm);
+    uint64_t op2 = apply_shift(op2_raw, d->shift_type, d->shift_amount, d->sf);
+    uint64_t result = 0;
+
+    switch (d->regopc) {
+        case ROP_ADD:
+            result = op1 + op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_ADDS:
+            result = op1 + op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            // flags
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            cpu->pstate.C = (result < op1);
+            {
+                bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
+                bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
+                bool res_neg = cpu->pstate.N;
+                cpu->pstate.V = (lhs_neg == rhs_neg) && (res_neg != lhs_neg);
+            }
+            break;
+        case ROP_SUB:
+            result = op1 - op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_SUBS:
+            result = op1 - op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            cpu->pstate.C = (op1 >= op2);
+            {
+                bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
+                bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
+                bool res_neg = cpu->pstate.N;
+                cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg);
+            }
+            break;
+        case ROP_AND:
+            result = op1 & op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_ANDS:
+            result = op1 & op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            // C unchanged
+            break;
+        case ROP_ORR:
+            result = op1 | op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_ORN:
+            result = op1 | ~op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_EOR:
+            result = op1 ^ op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_EON:
+            result = op1 ^ ~op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_BIC:
+            result = op1 & ~op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_BICS:
+            result = op1 & ~op2;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            break;
+        case ROP_MADD:
+        case ROP_MSUB:
+            fprintf(stderr, "MADD/MSUB not implemented\n");
+            exit(EXIT_FAILURE);
+        default:
+            fprintf(stderr, "Unsupported DP-REG opcode %d at PC=0x%016llx\n",
+                    d->regopc, (unsigned long long)cpu->PC);
+            exit(EXIT_FAILURE);
+    }
+}
 void execute_load_store(CPUState *cpu, DecodedInstruction *d) {}
 
 void execute_branch(CPUState *cpu, DecodedInstruction *d) {
