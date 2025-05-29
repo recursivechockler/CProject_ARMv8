@@ -160,19 +160,37 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
     switch(d->adressing_mode) {
 
         case UNSIGNED_OFFSET:
-            //TODO
+            if (d->sf == 1) {
+                // find val of get_reg(xn) + imm12 *8
+                // set_reg(rt) = the stuff stored at the addr above
+                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn) + (d->imm12) * 8;
+                cpu_set_reg(&cpu,d->Rt,mem_read32(&cpu,addr));
+            }
 
         case PRE_INDEXED:
-            //TODO
+            if (d->sf == 1) {
+                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn) + d->simm9;
+                cpu_set_reg(&cpu, d->SDT_xn,addr);
+                cpu_set_reg(&cpu,d->Rt, mem_read32(&cpu,addr));
+            }
         case POST_INDEXED:
-            //TODO
+            if (d->sf == 1) {
+                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn);
+                cpu_set_reg(&cpu,d->Rt, mem_read32(&cpu,addr));
+                cpu_set_reg(&cpu, d->SDT_xn,addr+d->simm9);
+            }
 
         case REGISTER_OFFSET:
-            //TODO
+            if (d->sf == 1) {
+                int64_t addr = cpu_get_reg(&cpu,d->xm) + cpu_get_reg(&cpu,d->SDT_xn);
+                cpu_set_reg(&cpu, d->Rt,mem_read32(&cpu,addr));
+            }
 
         case LITERAL:
-            //TODO
-
+            if (d->sf == 1) {
+                int64_t addr = cpu->PC + (d->simm19 * 4);
+                cpu_set_reg(&cpu, d->Rt, mem_read32(&cpu,addr));
+            }
     }
 
 }
