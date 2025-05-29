@@ -47,7 +47,39 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
 }
 void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {}
 void execute_load_store(CPUState *cpu, DecodedInstruction *d) {}
-void execute_branch(CPUState *cpu, DecodedInstruction *d) {}
+
+void execute_branch(CPUState *cpu, DecodedInstruction *d) {
+    switch (d->condition) {
+    case AL:
+        if (d->branchType == DIRECT) {
+            cpu->PC = d->XnB;
+        } else {
+            cpu->PC += d->offset;
+        } break;
+    case EQ:
+        if (cpu->pstate.Z == 1) cpu->PC += d->offset;
+        break;
+    case NE:
+        if (cpu->pstate.Z == 0) cpu->PC += d->offset;
+        break;
+    case GE:
+        if (cpu->pstate.N == cpu->pstate.V) cpu->PC += d->offset;
+        break;
+    case LT:
+        if (cpu->pstate.N != cpu->pstate.V) cpu->PC += d->offset;
+        break;
+    case GT:
+        if (cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V) {
+             cpu->PC += d->offset;
+        }
+        break;
+    case LE:
+        if (!(cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V)) {
+            cpu->PC += d->offset;
+        }
+        break;
+    }
+}
 
 // returns true if HALTED, false otherwise
 bool execute(CPUState *cpu, DecodedInstruction *d) {

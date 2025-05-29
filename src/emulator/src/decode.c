@@ -106,12 +106,14 @@ void read_branch(int32_t raw, DecodedInstruction* d) {
     d->condition = AL;
     switch (type) {
         case 0b00:
-            d->offset = bits(raw, 0, 25) * 4;
+            d->offset = (bits(raw, 0, 25) << (64 - 26) 
+                >> (64 - 26)) * 4;
             d->branchType = OFFSET;
             break;
         case 0b01:
             d->condition = (Condition)bits(raw, 0, 3);
-            d->offset = bits(raw, 5, 23);
+            d->offset = (bits(raw, 5, 23) << (64 - 19)
+                >> (64 - 19)) * 4;
             d->branchType = OFFSET;
             break;
         case 0b11:
