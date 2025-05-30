@@ -131,31 +131,31 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
 
 
     d->sf = bits(raw, 30, 30);
-    d->Rt = bits(raw, 0,4);
+    d->Rt = bits(raw, 4,0);
 
     // Load Literal case (extract simm19)
     if (bits(raw,31,31) == 0b0) {
         d->adressing_mode = LITERAL;
-        d->simm19 = (int32_t)(bits(raw,5,23) << 13) >> 13;
+        d->simm19 = (int32_t)(bits(raw,23,5) << 13) >> 13;
     }
 
     // Single Data Transfer case (extract xn)
     else {
         d->L      = bits(raw, 22, 22);
-        d->SDT_xn = bits(raw,5,9);
+        d->SDT_xn = bits(raw,9,5);
 
         // Unsigned Offset case (checking if U bit ==1) (extract imm12)
         if (bits(raw,24,24) == 0b1) {
 
             d->adressing_mode = UNSIGNED_OFFSET;
-            d->imm12 = bits(raw, 10, 21);
+            d->imm12 = bits(raw, 21,10);
 
         }
 
         // Pre/Post index caes (if the 21st bit is 0) (extract simm9)
         else if (bits(raw,21,21) == 0b0) {
 
-            d->simm9 = (int32_t)(bits(raw, 12, 20) << 23) >> 23;
+            d->simm9 = (int32_t)(bits(raw, 20,12) << 23) >> 23;
 
             // PRE index (checking the I bit == 1)
             if (bits(raw, 11, 11) == 0b1) {
@@ -171,7 +171,7 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
         // Register Offset (extract xm )
         else {
             d->adressing_mode = REGISTER_OFFSET;
-            d->xm = bits(raw,16,20);
+            d->xm = bits(raw,20,16);
         }
         
     }
