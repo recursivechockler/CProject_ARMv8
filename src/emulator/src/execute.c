@@ -197,10 +197,18 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             cpu->pstate.Z = (result == 0);
             break;
         case ROP_MADD:
-            
-        case ROP_MSUB:
-            fprintf(stderr, "MADD/MSUB not implemented\n");
-            exit(EXIT_FAILURE);
+            uint64_t ra = cpu_get_reg(cpu, d->Ra);
+            uint64_t product = op1 * op2;
+            result = ra + product;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        case ROP_MSUB: {
+            uint64_t ra = cpu_get_reg(cpu, d->Ra);
+            uint64_t product = op1 * op2;
+            result = ra - product;
+            cpu_set_reg(cpu, d->Rd_r, result);
+            break;
+        }
         default:
             fprintf(stderr, "Unsupported DP-REG opcode %d at PC=0x%016llx\n",
                     d->regopc, (unsigned long long)cpu->PC);
