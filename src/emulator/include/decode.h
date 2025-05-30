@@ -87,6 +87,7 @@ typedef struct {
     // DP-REG fields
     RegOpcode regopc;
     uint8_t Rd_r, Rn_r, Rm;
+    uint8_t Ra;
     ShiftType shift_type;
     uint8_t shift_amount;
 
@@ -109,6 +110,9 @@ typedef struct {
     Condition condition;
     int64_t offset;
     uint8_t XnB;
+
+    //MADD MSUB
+
 } DecodedInstruction;
 
 void setGroup(uint32_t raw, DecodedInstruction* d);

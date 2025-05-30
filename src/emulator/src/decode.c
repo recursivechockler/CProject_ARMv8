@@ -95,6 +95,9 @@ void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
     d->Rn_r         = bits(raw, 9, 5);
     d->Rd_r         = bits(raw, 4, 0);
 
+    //for MADD and MSUB
+    d->Ra           = bits(raw, 14, 10);
+
     if (M == 1 && bits(raw, 24, 21) == 0b1000) {
         uint32_t X = bits(raw, 21, 21);
         d->regopc = X ? ROP_MSUB : ROP_MADD;
