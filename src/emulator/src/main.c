@@ -36,20 +36,6 @@ int main(int argc, char **argv) {
 
     // implement fde cycle
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // creates an output file that defaults to terminal
     FILE *out = stdout;
 
