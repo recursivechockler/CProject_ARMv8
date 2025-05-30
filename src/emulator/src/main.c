@@ -92,6 +92,7 @@ int main(int argc, char **argv) {
 
         // execute
         if (execute(&cpu, &d)) break;
+
     }
 
     dump_registers(&cpu, argc, argv);

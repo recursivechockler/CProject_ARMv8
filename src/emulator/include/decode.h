@@ -98,8 +98,9 @@ typedef struct {
     int32_t simm19; // signed 19 bit value 
 
     // Single_Data_Transfer
+    uint8_t L; // stores whether it is load from memory to register or store from register to memory
     uint8_t SDT_xn;
-    uint8_t xm; // Register Offset
+    uint8_t xm; // Register for Offset
     int16_t simm9; // Pre/Post index signed 9 bit integer
     uint16_t imm12; // Unsigned Offset 
 

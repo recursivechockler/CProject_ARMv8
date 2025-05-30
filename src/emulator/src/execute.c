@@ -207,8 +207,72 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             exit(EXIT_FAILURE);
     }
 }
+void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
-void execute_load_store(CPUState *cpu, DecodedInstruction *d) {}
+    uint64_t baddr = cpu_get_reg(cpu, d->SDT_xn);
+    uint64_t addr, offset;
+    
+    switch(d->adressing_mode) {
+
+        case UNSIGNED_OFFSET:
+            offset = d->imm12 * (d->sf ? 8 : 4);
+            addr   = baddr + offset;
+            break;
+
+        case PRE_INDEXED:
+            
+            baddr  += d->simm9;
+            cpu_set_reg(cpu, d->SDT_xn, baddr);
+            addr   = baddr;
+            break;
+
+        case POST_INDEXED:
+            addr   = baddr;
+            baddr  += d->simm9;
+            cpu_set_reg(cpu, d->SDT_xn, baddr);
+            break;
+
+        case REGISTER_OFFSET:
+            offset = cpu_get_reg(cpu, d->xm);
+            addr   = baddr + offset;
+            break;            
+
+        case LITERAL:
+
+            if (d->L != 1) {
+                printf("error in the instruction as load literal has type store");
+                return; 
+            }
+
+          
+                offset = d->simm19 * 4;
+                addr = cpu->PC + offset;
+                break;
+        }
+        if (d->L) {
+            if (d->sf) {
+                // 64-bit load
+                uint64_t v = mem_read64(cpu, addr);
+                cpu_set_reg(cpu, d->Rt, v);
+            } else {
+                // 32-bit load (zero-extend)
+                uint32_t v = mem_read32(cpu, addr);
+                cpu_set_reg(cpu, d->Rt, v);
+            }
+        } else {
+            if (d->sf) {
+                // 64-bit store
+                uint64_t v = cpu_get_reg(cpu, d->Rt);
+                mem_write64(cpu, addr, v);
+            } else {
+                // 32-bit store (low word)
+                uint32_t v = cpu_get_reg(cpu, d->Rt) & 0xFFFFFFFF;
+                mem_write32(cpu, addr, v);
+            }
+        }
+    
+
+}
 
 void execute_branch(CPUState *cpu, DecodedInstruction *d) {
     switch (d->condition) {
@@ -246,4 +310,3 @@ void execute_branch(CPUState *cpu, DecodedInstruction *d) {
         exit(EXIT_FAILURE);
     }
 }
-
