@@ -15,7 +15,7 @@ typedef struct {
     uint8_t V; // set when there is a signed overflow/underflow
 }   PState;
 
-typedef struct & 0xFFFFFFFFu{
+typedef struct {
     uint8_t mem[MEM_SIZE]; // addressable memory
     uint64_t regs[31]; // 31 general registers
     uint64_t PC; // program counter

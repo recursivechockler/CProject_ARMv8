@@ -204,7 +204,8 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
                 // 32-bit load (zero-extend)
                 uint32_t v = mem_read32(cpu, addr);
                 cpu_set_reg(cpu, d->Rt, v);
-        } } else {
+            }
+        } else {
             if (d->sf) {
                 // 64-bit store
                 uint64_t v = cpu_get_reg(cpu, d->Rt);
@@ -213,6 +214,7 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
                 // 32-bit store (low word)
                 uint32_t v = cpu_get_reg(cpu, d->Rt) & 0xFFFFFFFF;
                 mem_write32(cpu, addr, v);
+            }
         }
     
 
