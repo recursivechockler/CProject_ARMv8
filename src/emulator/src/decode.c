@@ -112,7 +112,7 @@ void read_load_store(int32_t raw, DecodedInstruction* d) {
 
     // Single Data Transfer case (extract xn)
     else {
-
+        d->L      = bits(raw, 22, 22);
         d->SDT_xn = bits(raw,5,9);
 
         // Unsigned Offset case (checking if U bit ==1) (extract imm12)
