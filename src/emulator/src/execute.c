@@ -202,13 +202,13 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             result = ra + product;
             cpu_set_reg(cpu, d->Rd_r, result);
             break;
-        case ROP_MSUB: {
-            uint64_t ra = cpu_get_reg(cpu, d->Ra);
-            uint64_t product = op1 * op2;
-            result = ra - product;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        }
+            case ROP_MSUB: {
+                uint64_t ra = cpu_get_reg(cpu, d->Ra);
+                uint64_t product = op1 * op2;
+                result = ra - product;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+            }
         default:
             fprintf(stderr, "Unsupported DP-REG opcode %d at PC=0x%016llx\n",
                     d->regopc, (unsigned long long)cpu->PC);
