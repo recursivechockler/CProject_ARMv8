@@ -155,43 +155,66 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
 }
 void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
-    
+    uint64_t baddr = cpu_get_reg(cpu, d->SDT_xn);
+    uint64_t addr, offset;
     
     switch(d->adressing_mode) {
 
         case UNSIGNED_OFFSET:
-            if (d->sf == 1) {
-                // find val of get_reg(xn) + imm12 *8
-                // set_reg(rt) = the stuff stored at the addr above
-                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn) + (d->imm12) * 8;
-                cpu_set_reg(&cpu,d->Rt,mem_read32(&cpu,addr));
-            }
+            offset = d->imm12 * (d->sf ? 8 : 4);
+            addr   = baddr + offset;
+            break;
 
         case PRE_INDEXED:
-            if (d->sf == 1) {
-                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn) + d->simm9;
-                cpu_set_reg(&cpu, d->SDT_xn,addr);
-                cpu_set_reg(&cpu,d->Rt, mem_read32(&cpu,addr));
-            }
+            
+            baddr  += d->simm9;
+            cpu_set_reg(cpu, d->SDT_xn, baddr);
+            addr   = baddr;
+            break;
+
         case POST_INDEXED:
-            if (d->sf == 1) {
-                int64_t addr = cpu_get_reg(&cpu,d->SDT_xn);
-                cpu_set_reg(&cpu,d->Rt, mem_read32(&cpu,addr));
-                cpu_set_reg(&cpu, d->SDT_xn,addr+d->simm9);
-            }
+            addr   = baddr;
+            baddr  += d->simm9;
+            cpu_set_reg(cpu, d->SDT_xn, baddr);
+            break;
 
         case REGISTER_OFFSET:
-            if (d->sf == 1) {
-                int64_t addr = cpu_get_reg(&cpu,d->xm) + cpu_get_reg(&cpu,d->SDT_xn);
-                cpu_set_reg(&cpu, d->Rt,mem_read32(&cpu,addr));
-            }
+            offset = cpu_get_reg(cpu, d->xm);
+            addr   = baddr + offset;
+            break;            
 
         case LITERAL:
-            if (d->sf == 1) {
-                int64_t addr = cpu->PC + (d->simm19 * 4);
-                cpu_set_reg(&cpu, d->Rt, mem_read32(&cpu,addr));
+
+            if (d->L != 1) {
+                printf("error in the instruction as load literal has type store");
+                return; 
             }
-    }
+
+          
+                offset = d->simm19 * 4;
+                addr = cpu->PC + offset;
+                break;
+        }
+        if (d->L) {
+            if (d->sf) {
+                // 64-bit load
+                uint64_t v = mem_read64(cpu, addr);
+                cpu_set_reg(cpu, d->Rt, v);
+            } else {
+                // 32-bit load (zero-extend)
+                uint32_t v = mem_read32(cpu, addr);
+                cpu_set_reg(cpu, d->Rt, v);
+        } } else {
+            if (d->sf) {
+                // 64-bit store
+                uint64_t v = cpu_get_reg(cpu, d->Rt);
+                mem_write64(cpu, addr, v);
+            } else {
+                // 32-bit store (low word)
+                uint32_t v = cpu_get_reg(cpu, d->Rt) & 0xFFFFFFFF;
+                mem_write32(cpu, addr, v);
+        }
+    
 
 }
 
