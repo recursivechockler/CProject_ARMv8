@@ -2,6 +2,59 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amount, uint8_t sf);
+void execute_dp_imm(CPUState *cpu, DecodedInstruction *d);
+void execute_dp_reg(CPUState *cpu, DecodedInstruction *d);
+void execute_load_store(CPUState *cpu, DecodedInstruction *d);
+void execute_branch(CPUState *cpu, DecodedInstruction *d);
+
+// returns true if HALTED, false otherwise
+bool execute(CPUState *cpu, DecodedInstruction *d) {
+    switch (d->group) {
+        case DP_IMM:
+            execute_dp_imm(cpu, d);
+            cpu->PC += 4;
+            break;
+        case DP_REG:
+            execute_dp_reg(cpu, d);
+            cpu->PC += 4;
+            break;
+        case LOAD_STORE:
+            execute_load_store(cpu, d);
+            cpu->PC += 4;
+            break;
+        case BRANCH:
+            execute_branch(cpu, d);
+            break;
+        case HALT:
+            return true;
+        case UNKNOWN:
+        default:
+            fprintf(stderr, "Unhandled instruction at PC=0x%llx\n", (unsigned long long)cpu->PC);
+            exit(EXIT_FAILURE);
+    }
+    return false;
+}
+
+static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amount, uint8_t sf) {
+    if (amount == 0) return value;
+    switch (type) {
+        case SHIFT_LSL:
+            return value << amount;
+        case SHIFT_LSR:
+            return value >> amount;
+        case SHIFT_ASR:
+            if (sf) return (uint64_t)((int64_t)value >> amount);
+            else   return (uint64_t)((int32_t)value >> amount);
+        case SHIFT_ROR: {
+            uint8_t width = sf ? 64 : 32;
+            amount %= width;
+            return (value >> amount) | (value << (width - amount));
+        }
+    }
+    return value; // fallback
+}
+
 void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
     uint64_t result;
     uint64_t op1 = cpu_get_reg(cpu, d->Rn);
@@ -144,6 +197,7 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             cpu->pstate.Z = (result == 0);
             break;
         case ROP_MADD:
+            
         case ROP_MSUB:
             fprintf(stderr, "MADD/MSUB not implemented\n");
             exit(EXIT_FAILURE);
@@ -255,32 +309,4 @@ void execute_branch(CPUState *cpu, DecodedInstruction *d) {
             d->condition, (unsigned long long)cpu->PC);
         exit(EXIT_FAILURE);
     }
-}
-
-// returns true if HALTED, false otherwise
-bool execute(CPUState *cpu, DecodedInstruction *d) {
-    switch (d->group) {
-        case DP_IMM:
-            execute_dp_imm(cpu, d);
-            cpu->PC += 4;
-            break;
-        case DP_REG:
-            execute_dp_reg(cpu, d);
-            cpu->PC += 4;
-            break;
-        case LOAD_STORE:
-            execute_load_store(cpu, d);
-            cpu->PC += 4;
-            break;
-        case BRANCH:
-            execute_branch(cpu, d);
-            break;
-        case HALT:
-            return true;
-        case UNKNOWN:
-        default:
-            fprintf(stderr, "Unhandled instruction at PC=0x%llx\n", (unsigned long long)cpu->PC);
-            exit(EXIT_FAILURE);
-    }
-    return false;
 }

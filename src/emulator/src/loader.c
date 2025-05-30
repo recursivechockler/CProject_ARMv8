@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-size_t loader(FILE *file, CPUState *cpu) {
+void load(FILE *file, CPUState *cpu) {
     if (fseek(file, 0, SEEK_END) != 0) {
         perror("fseek");
         exit(EXIT_FAILURE);
@@ -32,5 +32,5 @@ size_t loader(FILE *file, CPUState *cpu) {
         mem_write8(cpu, i, 0);
     }
 
-    return (size_t)file_size;
+    fclose(file);
 }
