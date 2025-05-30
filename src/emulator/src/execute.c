@@ -156,7 +156,7 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
 void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
     
-
+    
     switch(d->adressing_mode) {
 
         case UNSIGNED_OFFSET:

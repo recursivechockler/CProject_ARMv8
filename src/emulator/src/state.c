@@ -104,10 +104,10 @@ void cpu_set_reg(CPUState *cpu, int idx, uint64_t val) {
     cpu->regs[idx] = val;
 }
 
-uint64_t cpu_get_reg(CPUState *cpu, int idx) {
+uint32_t cpu_get_reg_32(CPUState *cpu, int idx) {
     if (idx < 0 || idx > 30) {
         fprintf(stderr, "Invalid register index: X%d\n", idx);
         exit(EXIT_FAILURE);
     }
-    return cpu->regs[idx];
+    return cpu->regs[idx] & 0xFFFFFFFFu;
 }
