@@ -197,6 +197,7 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             cpu->pstate.Z = (result == 0);
             break;
         case ROP_MADD:
+            
         case ROP_MSUB:
             fprintf(stderr, "MADD/MSUB not implemented\n");
             exit(EXIT_FAILURE);
