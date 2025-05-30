@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
         DecodedInstruction d = decode(raw);
 
         // execute
-        if (!execute(&cpu, &d)) break;
+        if (execute(&cpu, &d)) break;
     }
 
     dump_registers(&cpu, argc, argv);
