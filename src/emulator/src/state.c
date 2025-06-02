@@ -89,7 +89,12 @@ void mem_write64(CPUState *cpu, uint64_t addr, uint64_t val) {
 
 
 uint64_t cpu_get_reg(CPUState *cpu, int idx) {
-    if (idx < 0 || idx > 30) {
+    // zero register
+    if (idx == 31) {
+            return cpu->ZERO;
+    }
+
+    if (idx < 0 || idx > 31) {
         fprintf(stderr, "Invalid register index: X%d\n", idx);
         exit(EXIT_FAILURE);
     }
@@ -97,7 +102,12 @@ uint64_t cpu_get_reg(CPUState *cpu, int idx) {
 }
 
 void cpu_set_reg(CPUState *cpu, int idx, uint64_t val) {
-    if (idx < 0 || idx > 30) {
+    // zero register
+    if (idx == 31) {
+        return;
+    }
+
+    if (idx < 0 || idx > 31) {
         fprintf(stderr, "Invalid register index: X%d\n", idx);
         exit(EXIT_FAILURE);
     }
@@ -105,7 +115,13 @@ void cpu_set_reg(CPUState *cpu, int idx, uint64_t val) {
 }
 
 uint32_t cpu_get_reg_32(CPUState *cpu, int idx) {
-    if (idx < 0 || idx > 30) {
+    // zero register
+    if (idx == 31) {
+        return cpu->ZERO;
+    }
+
+
+    if (idx < 0 || idx > 31) {
         fprintf(stderr, "Invalid register index: X%d\n", idx);
         exit(EXIT_FAILURE);
     }

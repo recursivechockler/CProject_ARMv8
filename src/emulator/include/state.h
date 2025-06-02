@@ -15,7 +15,8 @@ typedef struct {
 
 typedef struct {
     uint8_t mem[MEM_SIZE]; 
-    uint64_t regs[31]; 
+    uint64_t regs[30];
+    uint64_t ZERO; 
     uint64_t PC; 
     PState pstate; 
 }   CPUState;
