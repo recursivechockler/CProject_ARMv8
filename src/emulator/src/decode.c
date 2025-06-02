@@ -11,6 +11,7 @@ void read_branch(uint32_t raw, DecodedInstruction* d);
 
 DecodedInstruction decode(uint32_t raw) {
     DecodedInstruction d = {0};
+    d.raw = raw;
 
     setGroup(raw, &d);
     

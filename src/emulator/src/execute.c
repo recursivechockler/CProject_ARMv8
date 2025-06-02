@@ -8,8 +8,17 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d);
 void execute_load_store(CPUState *cpu, DecodedInstruction *d);
 void execute_branch(CPUState *cpu, DecodedInstruction *d);
 
+static inline void uint32_to_binstr(uint32_t v, char out[33]) {
+    for (int i = 31; i >= 0; i--) {
+        out[31 - i] = ((v >> i) & 1) ? '1' : '0';
+    }
+    out[32] = '\0';
+}
+
 // returns true if HALTED, false otherwise
 bool execute(CPUState *cpu, DecodedInstruction *d) {
+    char bits[33];
+    uint32_to_binstr(d->raw, bits);
     switch (d->group) {
         case DP_IMM:
             execute_dp_imm(cpu, d);
@@ -30,7 +39,7 @@ bool execute(CPUState *cpu, DecodedInstruction *d) {
             return true;
         case UNKNOWN:
         default:
-            fprintf(stderr, "Unhandled instruction at PC=0x%llx\n", (unsigned long long)cpu->PC);
+            fprintf(stderr, "Unhandled instruction at PC=0x%llx, %s\n", (unsigned long long)cpu->PC, bits);
             exit(EXIT_FAILURE);
     }
     return false;

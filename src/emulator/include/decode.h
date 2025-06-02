@@ -75,6 +75,7 @@ typedef enum {
 
 
 typedef struct {
+    uint32_t raw;
     Group group; // Instruction group
     uint8_t sf; // 0=W, 1=X
 
