@@ -118,103 +118,218 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
 }
 
 void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
+    if (d->sf == 0) {
+        // 32‐bit (“W”) variant: mask inputs to 32 bits, operate in 32 bits, then zero‐extend result
+        uint32_t wop1    = (uint32_t)cpu_get_reg(cpu, d->Rn_r);
+        uint32_t wop2raw = (uint32_t)cpu_get_reg(cpu, d->Rm);
+        // apply_shift must also be called in 32‐bit mode when sf == 0
+        uint32_t wop2    = (uint32_t)apply_shift((uint64_t)wop2raw,
+                                                 d->shift_type,
+                                                 d->shift_amount,
+                                                 d->sf);
+        uint32_t wres    = 0;
 
-    uint64_t op1 = cpu_get_reg(cpu, d->Rn_r);
-    uint64_t op2_raw = cpu_get_reg(cpu, d->Rm);
-    uint64_t op2 = apply_shift(op2_raw, d->shift_type, d->shift_amount, d->sf);
-    uint64_t result = 0;
+        switch (d->regopc) {
+            case ROP_ADD:
+                wres = wop1 + wop2;  // wraps modulo 2^32
+                break;
 
-    switch (d->regopc) {
-        case ROP_ADD:
-            result = op1 + op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_ADDS:
-            result = op1 + op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            // flags
-            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
-            cpu->pstate.Z = (result == 0);
-            cpu->pstate.C = (result < op1);
-            {
-                bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
-                bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
-                bool res_neg = cpu->pstate.N;
-                cpu->pstate.V = (lhs_neg == rhs_neg) && (res_neg != lhs_neg);
+            case ROP_ADDS:
+                wres = wop1 + wop2;
+                cpu->pstate.N = (wres >> 31) & 1;
+                cpu->pstate.Z = (wres == 0);
+                cpu->pstate.C = ((uint64_t)wop1 + wop2) > 0xFFFFFFFFu;
+                {
+                    bool lhs = (wop1 >> 31) & 1;
+                    bool rhs = (wop2 >> 31) & 1;
+                    bool res = (wres >> 31) & 1;
+                    cpu->pstate.V = (lhs == rhs) && (res != lhs);
+                }
+                break;
+
+            case ROP_SUB:
+                wres = wop1 - wop2;  // wraps modulo 2^32
+                break;
+
+            case ROP_SUBS:
+                wres = wop1 - wop2;
+                cpu->pstate.N = (wres >> 31) & 1;
+                cpu->pstate.Z = (wres == 0);
+                cpu->pstate.C = (wop1 >= wop2);
+                {
+                    bool lhs = (wop1 >> 31) & 1;
+                    bool rhs = (wop2 >> 31) & 1;
+                    bool res = (wres >> 31) & 1;
+                    cpu->pstate.V = (lhs != rhs) && (res != lhs);
+                }
+                break;
+
+            case ROP_AND:
+                wres = wop1 & wop2;
+                break;
+
+            case ROP_ANDS:
+                wres = wop1 & wop2;
+                cpu->pstate.N = (wres >> 31) & 1;
+                cpu->pstate.Z = (wres == 0);
+                // C unchanged
+                break;
+
+            case ROP_ORR:
+                wres = wop1 | wop2;
+                break;
+
+            case ROP_ORN:
+                wres = wop1 | ~wop2;
+                break;
+
+            case ROP_EOR:
+                wres = wop1 ^ wop2;
+                break;
+
+            case ROP_EON:
+                wres = wop1 ^ ~wop2;
+                break;
+
+            case ROP_BIC:
+                wres = wop1 & ~wop2;
+                break;
+
+            case ROP_BICS:
+                wres = wop1 & ~wop2;
+                cpu->pstate.N = (wres >> 31) & 1;
+                cpu->pstate.Z = (wres == 0);
+                // C unchanged
+                break;
+
+            default:
+                // MADD/MSUB and other 64‐bit‐only opcodes not allowed in W‐variant
+                fprintf(stderr,
+                        "Unsupported 32‐bit DP‐REG opcode %d at PC=0x%016llx\n",
+                        d->regopc,
+                        (unsigned long long)cpu->PC);
+                exit(EXIT_FAILURE);
+        }
+
+        // Zero‐extend 32‐bit result into the full 64‐bit register
+        cpu_set_reg(cpu, d->Rd_r, (uint64_t)wres);
+    }
+    else {
+        // 64‐bit (“X”) variant: full 64‐bit arithmetic/logic
+        uint64_t op1     = cpu_get_reg(cpu, d->Rn_r);
+        uint64_t op2raw  = cpu_get_reg(cpu, d->Rm);
+        uint64_t op2     = apply_shift(op2raw, d->shift_type, d->shift_amount, d->sf);
+        uint64_t result  = 0;
+
+        switch (d->regopc) {
+            case ROP_ADD:
+                result = op1 + op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_ADDS:
+                result = op1 + op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                cpu->pstate.N = (result >> 63) & 1;
+                cpu->pstate.Z = (result == 0);
+                cpu->pstate.C = (result < op1);
+                {
+                    bool lhs = (op1 >> 63) & 1;
+                    bool rhs = (op2 >> 63) & 1;
+                    bool res = (result >> 63) & 1;
+                    cpu->pstate.V = (lhs == rhs) && (res != lhs);
+                }
+                break;
+
+            case ROP_SUB:
+                result = op1 - op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_SUBS:
+                result = op1 - op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                cpu->pstate.N = (result >> 63) & 1;
+                cpu->pstate.Z = (result == 0);
+                cpu->pstate.C = (op1 >= op2);
+                {
+                    bool lhs = (op1 >> 63) & 1;
+                    bool rhs = (op2 >> 63) & 1;
+                    bool res = (result >> 63) & 1;
+                    cpu->pstate.V = (lhs != rhs) && (res != lhs);
+                }
+                break;
+
+            case ROP_AND:
+                result = op1 & op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_ANDS:
+                result = op1 & op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                cpu->pstate.N = (result >> 63) & 1;
+                cpu->pstate.Z = (result == 0);
+                // C unchanged
+                break;
+
+            case ROP_ORR:
+                result = op1 | op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_ORN:
+                result = op1 | ~op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_EOR:
+                result = op1 ^ op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_EON:
+                result = op1 ^ ~op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_BIC:
+                result = op1 & ~op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
+
+            case ROP_BICS:
+                result = op1 & ~op2;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                cpu->pstate.N = (result >> 63) & 1;
+                cpu->pstate.Z = (result == 0);
+                break;
+
+            case ROP_MADD: {
+                uint64_t ra      = cpu_get_reg(cpu, d->Ra);
+                uint64_t product = op1 * op2;
+                result = ra + product;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
             }
-            break;
-        case ROP_SUB:
-            result = op1 - op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_SUBS:
-            result = op1 - op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
-            cpu->pstate.Z = (result == 0);
-            cpu->pstate.C = (op1 >= op2);
-            {
-                bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
-                bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
-                bool res_neg = cpu->pstate.N;
-                cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg);
+            case ROP_MSUB: {
+                uint64_t ra      = cpu_get_reg(cpu, d->Ra);
+                uint64_t product = op1 * op2;
+                result = ra - product;
+                cpu_set_reg(cpu, d->Rd_r, result);
+                break;
             }
-            break;
-        case ROP_AND:
-            result = op1 & op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_ANDS:
-            result = op1 & op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
-            cpu->pstate.Z = (result == 0);
-            // C unchanged
-            break;
-        case ROP_ORR:
-            result = op1 | op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_ORN:
-            result = op1 | ~op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_EOR:
-            result = op1 ^ op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_EON:
-            result = op1 ^ ~op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_BIC:
-            result = op1 & ~op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_BICS:
-            result = op1 & ~op2;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
-            cpu->pstate.Z = (result == 0);
-            break;
-        case ROP_MADD:
-            uint64_t ra = cpu_get_reg(cpu, d->Ra);
-            uint64_t product = op1 * op2;
-            result = ra + product;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        case ROP_MSUB:
-            ra = cpu_get_reg(cpu, d->Ra);
-            product = op1 * op2;
-            result = ra - product;
-            cpu_set_reg(cpu, d->Rd_r, result);
-            break;
-        default:
-            fprintf(stderr, "Unsupported DP-REG opcode %d at PC=0x%016llx\n",
-                    d->regopc, (unsigned long long)cpu->PC);
-            exit(EXIT_FAILURE);
+
+            default:
+                fprintf(stderr,
+                        "Unsupported 64‐bit DP‐REG opcode %d at PC=0x%016llx\n",
+                        d->regopc,
+                        (unsigned long long)cpu->PC);
+                exit(EXIT_FAILURE);
+        }
     }
 }
+
 
 
 
