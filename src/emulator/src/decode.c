@@ -83,7 +83,7 @@ void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
 }
 
 void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
-    d->sf        = bits(raw, 31, 31);
+    d->sf         = bits(raw, 31, 31);
     uint32_t opc  = bits(raw, 30, 29);
     uint32_t M    = bits(raw, 28, 28);
     uint32_t opr4 = bits(raw, 24, 24);
@@ -94,15 +94,15 @@ void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
     d->shift_amount = bits(raw, 15, 10);
     d->Rn_r         = bits(raw, 9, 5);
     d->Rd_r         = bits(raw, 4, 0);
+    d->Ra           = bits(raw, 14, 10); // for MADD and MSUB
 
-    //for MADD and MSUB
-    d->Ra           = bits(raw, 14, 10);
-
+    // MADD / MSUB
     if (M == 1 && bits(raw, 24, 21) == 0b1000) {
-        uint32_t X = bits(raw, 21, 21);
+        uint32_t X = bits(raw, 15, 15);
         d->regopc = X ? ROP_MSUB : ROP_MADD;
     }
 
+    // Arithmetic ops
     else if (M == 0 && opr4 == 1 && opr0 == 0) {
         switch (opc) {
             case 0b00: d->regopc = ROP_ADD;  break;
@@ -112,6 +112,7 @@ void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
         }
     }
 
+    // Logical ops
     else if (M == 0 && opr4 == 0) {
         bool N = (opr0 != 0);
         switch (opc) {
@@ -123,7 +124,7 @@ void read_dp_reg(uint32_t raw, DecodedInstruction* d) {
     }
 
     else {
-        d->group = UNKNOWN;
+        d->group = UNKNOWN; // fallback
     }
 }
 

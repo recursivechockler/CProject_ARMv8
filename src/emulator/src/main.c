@@ -64,7 +64,7 @@ void dump_memory(CPUState *cpu, int argc, char **argv) {
     for (uint64_t addr = 0; addr < MEM_SIZE; addr += 4) {
         uint32_t w = mem_read32(cpu, addr);
         if (w != 0) {
-            fprintf(out, "0x%08llx: 0x%08x\n",
+            fprintf(out, "0x%08llx: %08x\n",
                     (unsigned long long)addr, w);
         }
     }
