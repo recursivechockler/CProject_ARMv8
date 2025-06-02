@@ -118,6 +118,7 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
 }
 
 void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
+
     uint64_t op1 = cpu_get_reg(cpu, d->Rn_r);
     uint64_t op2_raw = cpu_get_reg(cpu, d->Rm);
     uint64_t op2 = apply_shift(op2_raw, d->shift_type, d->shift_amount, d->sf);
@@ -214,10 +215,15 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
             exit(EXIT_FAILURE);
     }
 }
+
+
+
+
 void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
     uint64_t baddr = cpu_get_reg(cpu, d->SDT_xn);
-    uint64_t addr, offset;
+    uint64_t addr; 
+    int64_t offset;
     
     switch(d->adressing_mode) {
 
@@ -246,10 +252,7 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
         case LITERAL:
 
-            if (d->L != 1) {
-                printf("error in the instruction as load literal has type store");
-                return; 
-            }
+            
 
           
                 offset = d->simm19 * 4;
@@ -278,8 +281,11 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
             }
         }
     
-
+        
 }
+
+
+
 
 void execute_branch(CPUState *cpu, DecodedInstruction *d) {
     switch (d->condition) {

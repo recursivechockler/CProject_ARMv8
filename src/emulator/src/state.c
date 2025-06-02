@@ -16,12 +16,12 @@ static void check_mem_bounds(uint64_t addr, size_t access_size) {
     }
 }
 
-static void check_mem_alignment(uint64_t addr) {
-    if (addr % 4 != 0) {
-        fprintf(stderr, "Unaligned 32-bit address at 0x%016llx\n", (unsigned long long)addr);
-        exit(EXIT_FAILURE);
-    }
-}
+// static void check_mem_alignment(uint64_t addr) {
+//     if (addr % 4 != 0) {
+//         fprintf(stderr, "Unaligned 32-bit address at 0x%016llx\n", (unsigned long long)addr);
+//         exit(EXIT_FAILURE);
+//     }
+// }
 
 uint8_t mem_read8(CPUState *cpu, uint64_t addr) {
     check_mem_bounds(addr, 1);
@@ -34,7 +34,7 @@ void mem_write8(CPUState *cpu, uint64_t addr, uint8_t val) {
 }
 
 uint32_t mem_read32(CPUState *cpu, uint64_t addr) {
-    check_mem_alignment(addr);
+    //check_mem_alignment(addr);
     check_mem_bounds(addr, 4);
     uint32_t w = 0;
     w |= (uint32_t)cpu->mem[addr + 0] << 0;
@@ -45,7 +45,7 @@ uint32_t mem_read32(CPUState *cpu, uint64_t addr) {
 }
 
 void mem_write32(CPUState *cpu, uint64_t addr, uint32_t val) {
-    check_mem_alignment(addr);
+    //check_mem_alignment(addr);
     check_mem_bounds(addr, 4);
     cpu->mem[addr + 0] = (val >>  0) & 0xFF;
     cpu->mem[addr + 1] = (val >>  8) & 0xFF;
@@ -56,7 +56,7 @@ void mem_write32(CPUState *cpu, uint64_t addr, uint32_t val) {
 /// Read a 64-bit little-endian value from memory
 uint64_t mem_read64(CPUState *cpu, uint64_t addr) {
     // Ensure 8-byte alignment and that addr..addr+7 are valid
-    check_mem_alignment(addr);
+    //check_mem_alignment(addr);
     check_mem_bounds(addr, 8);
 
     uint64_t v = 0;
@@ -74,7 +74,7 @@ uint64_t mem_read64(CPUState *cpu, uint64_t addr) {
 /// Write a 64-bit little-endian value to memory
 void mem_write64(CPUState *cpu, uint64_t addr, uint64_t val) {
     // Ensure 8-byte alignment and that addr..addr+7 are valid
-    check_mem_alignment(addr);
+    //check_mem_alignment(addr);
     check_mem_bounds(addr, 8);
 
     cpu->mem[addr + 0] = (uint8_t)((val >>  0) & 0xFF);

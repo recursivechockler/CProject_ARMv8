@@ -137,7 +137,7 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
     // Load Literal case (extract simm19)
     if (bits(raw,31,31) == 0b0) {
         d->adressing_mode = LITERAL;
-        d->simm19 = (int32_t)(bits(raw,23,5) << 13) >> 13;
+        d->simm19 = ((int64_t)((int64_t) bits(raw,23,5) << 45)) >> 45;
     }
 
     // Single Data Transfer case (extract xn)
@@ -156,7 +156,7 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
         // Pre/Post index caes (if the 21st bit is 0) (extract simm9)
         else if (bits(raw,21,21) == 0b0) {
 
-            d->simm9 = (int32_t)(bits(raw, 20,12) << 23) >> 23;
+            d->simm9 = ((int64_t)( (int64_t) bits(raw, 20,12) << 55)) >> 55;
 
             // PRE index (checking the I bit == 1)
             if (bits(raw, 11, 11) == 0b1) {
