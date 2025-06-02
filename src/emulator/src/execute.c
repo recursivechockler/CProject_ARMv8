@@ -6,7 +6,7 @@ static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amoun
 void execute_dp_imm(CPUState *cpu, DecodedInstruction *d);
 void execute_dp_reg(CPUState *cpu, DecodedInstruction *d);
 void execute_load_store(CPUState *cpu, DecodedInstruction *d);
-void execute_branch(CPUState *cpu, DecodedInstruction *d);
+bool execute_branch(CPUState *cpu, DecodedInstruction *d);
 
 static inline void uint32_to_binstr(uint32_t v, char out[33]) {
     for (int i = 31; i >= 0; i--) {
@@ -33,7 +33,10 @@ bool execute(CPUState *cpu, DecodedInstruction *d) {
             cpu->PC += 4;
             break;
         case BRANCH:
-            execute_branch(cpu, d);
+            if (execute_branch(cpu, d)) {
+                break;
+            }
+            cpu->PC += 4;
             break;
         case HALT:
             return true;
@@ -411,39 +414,38 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
 
 
 
-void execute_branch(CPUState *cpu, DecodedInstruction *d) {
+bool execute_branch(CPUState *cpu, DecodedInstruction *d) {
     switch (d->condition) {
     case AL:
         if (d->branchType == DIRECT) {
-            cpu->PC = d->XnB;
+            cpu->PC = d->XnB; return true;
         } else {
-            cpu->PC += d->offset;
-        } break;
+            cpu->PC += d->offset; return true;
+        } 
     case EQ:
-        if (cpu->pstate.Z == 1) cpu->PC += d->offset;
-        break;
+        if (cpu->pstate.Z == 1) {cpu->PC += d->offset; return true;}
+        
     case NE:
-        if (cpu->pstate.Z == 0) cpu->PC += d->offset;
-        break;
+        if (cpu->pstate.Z == 0) {cpu->PC += d->offset; return true;}
+        
     case GE:
-        if (cpu->pstate.N == cpu->pstate.V) cpu->PC += d->offset;
-        break;
+        if (cpu->pstate.N == cpu->pstate.V) {cpu->PC += d->offset; return true;}
     case LT:
-        if (cpu->pstate.N != cpu->pstate.V) cpu->PC += d->offset;
-        break;
+        if (cpu->pstate.N != cpu->pstate.V) {cpu->PC += d->offset; return true;}
     case GT:
         if (cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V) {
-             cpu->PC += d->offset;
+             cpu->PC += d->offset; return true;
         }
-        break;
+        
     case LE:
         if (!(cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V)) {
-            cpu->PC += d->offset;
+            cpu->PC += d->offset; return true;
         }
-        break;
+        
     default:
         fprintf(stderr, "Unsuported Branch condition %d at PC=0x%016llx\n",
             d->condition, (unsigned long long)cpu->PC);
         exit(EXIT_FAILURE);
     }
+    return false;   
 }

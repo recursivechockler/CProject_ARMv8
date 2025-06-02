@@ -180,7 +180,7 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
 }
 
 void read_branch(uint32_t raw, DecodedInstruction* d) {
-    uint8_t type = bits(raw, 30, 31);
+    uint8_t type = bits(raw, 31, 30);
     d->condition = AL;
     switch (type) {
         case 0b00:
