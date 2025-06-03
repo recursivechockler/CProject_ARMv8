@@ -1,4 +1,4 @@
-#include "state.h"
+#include "../include/state.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
