@@ -1,6 +1,5 @@
-#include "decode.h"
+#include "../include/decode.h"
 #include <stdbool.h>
-#include <stdio.h>
 
 static inline uint32_t bits(uint32_t w, int hi, int lo);
 void setGroup(uint32_t raw, DecodedInstruction* d);
