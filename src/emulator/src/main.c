@@ -1,5 +1,5 @@
-#include "loader.h"
-#include "execute.h"
+#include "../include/loader.h"
+#include "../include/execute.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

@@ -1,7 +1,6 @@
-#include "loader.h"
+#include "../include/loader.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 void load(FILE *file, CPUState *cpu) {
     if (fseek(file, 0, SEEK_END) != 0) {
