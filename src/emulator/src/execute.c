@@ -384,8 +384,7 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
         uint64_t op2     = apply_shift(op2raw, d->shift_type, d->shift_amount, d->sf);
         uint64_t result  = 0;
 
-        uint64_t product = 0;
-        uint64_t ra      = cpu_get_reg(cpu, d->Ra);
+        
 
         printf("%d", (int) (d->regopc));
 
