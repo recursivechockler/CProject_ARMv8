@@ -277,6 +277,9 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
                                                  d->sf);
         uint32_t wres    = 0;
 
+        uint32_t product = 0;
+        uint32_t ra      = (uint32_t)cpu_get_reg(cpu, d->Ra);
+
         switch (d->regopc) {
             case ROP_ADD:
                 wres = wop1 + wop2;  // wraps modulo 2^32
@@ -349,9 +352,20 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
                 cpu->pstate.Z = (wres == 0);
                 // C unchanged
                 break;
+                
+            case ROP_MADD:
+                product = wop1 * wop2;
+                wres = ra + product;
+                cpu_set_reg(cpu, d->Rd_r, wres);
+                break;
 
+            case ROP_MSUB:
+                product = wop1 * wop2;
+                wres = ra - product;
+                cpu_set_reg(cpu, d->Rd_r, wres);
+                break;
+                
             default:
-                // MADD/MSUB and other 64‐bit‐only opcodes not allowed in W‐variant
                 fprintf(stderr,
                         "Unsupported 32‐bit DP‐REG opcode %d at PC=0x%016llx\n",
                         d->regopc,
@@ -363,14 +377,21 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
         cpu_set_reg(cpu, d->Rd_r, (uint64_t)wres);
     }
     else {
+
         // 64‐bit (“X”) variant: full 64‐bit arithmetic/logic
         uint64_t op1     = cpu_get_reg(cpu, d->Rn_r);
         uint64_t op2raw  = cpu_get_reg(cpu, d->Rm);
         uint64_t op2     = apply_shift(op2raw, d->shift_type, d->shift_amount, d->sf);
         uint64_t result  = 0;
 
+        uint64_t product = 0;
+        uint64_t ra      = cpu_get_reg(cpu, d->Ra);
+
+        printf("%d", (int) (d->regopc));
+
         switch (d->regopc) {
             case ROP_ADD:
+                printf("Hi");
                 result = op1 + op2;
                 cpu_set_reg(cpu, d->Rd_r, result);
                 break;
@@ -453,21 +474,20 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
                 cpu->pstate.Z = (result == 0);
                 break;
 
-            case ROP_MADD: {
-                uint64_t ra      = cpu_get_reg(cpu, d->Ra);
-                uint64_t product = op1 * op2;
+            case ROP_MADD: 
+                product = op1 * op2;
+                printf("%ln", &product);
                 result = ra + product;
                 cpu_set_reg(cpu, d->Rd_r, result);
                 break;
-            }
-            case ROP_MSUB: {
-                uint64_t ra      = cpu_get_reg(cpu, d->Ra);
-                uint64_t product = op1 * op2;
+            
+            case ROP_MSUB: 
+                product = op1 * op2;
+                printf("%ln", &product);
                 result = ra - product;
                 cpu_set_reg(cpu, d->Rd_r, result);
                 break;
-            }
-
+            
             default:
                 fprintf(stderr,
                         "Unsupported 64‐bit DP‐REG opcode %d at PC=0x%016llx\n",
