@@ -81,7 +81,8 @@ int main(int argc, char **argv) {
 
     // loading the binary file
     load(f, &cpu);
-
+    
+    dump_memory(&cpu, argc, argv);
     // fde cycle
     while (true) {
         // fetch

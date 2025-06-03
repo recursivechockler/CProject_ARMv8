@@ -138,6 +138,7 @@ void read_load_store(uint32_t raw, DecodedInstruction* d) {
     if (bits(raw,31,31) == 0b0) {
         d->adressing_mode = LITERAL;
         d->simm19 = ((int64_t)((int64_t) bits(raw,23,5) << 45)) >> 45;
+        
     }
 
     // Single Data Transfer case (extract xn)

@@ -8,7 +8,7 @@ CFLAGS  := -std=gnu17 -g \
 # We need to include headers under src/emulator/include
 INCLUDE := -Iemulator/include
 
-.PHONY: all clean
+.PHONY: all clean run
 
 all: assemble emulate
 
@@ -49,4 +49,22 @@ execute.o: emulator/src/execute.c emulator/include/decode.h emulator/include/sta
 
 # --------------------------------------------------
 clean:
-	rm -f assemble emulate *.o
+	rm -f assemble emulate *.o *.elf *.bin
+
+# --------------------------------------------------
+# Automatically turn .s into a flat .bin
+
+# If you type “make foo.bin” and foo.s exists, do this:
+%.o: %.s
+	aarch64-linux-gnu-as $< -o $@
+
+%.elf: %.o
+	aarch64-linux-gnu-ld $< -o $@
+
+%.bin: %.elf
+	aarch64-linux-gnu-objcopy -O binary $< $@
+
+# Example “run” target:
+#    make run PROG=hello
+run: $(PROG).bin
+	./emulate $(PROG).bin
