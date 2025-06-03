@@ -520,6 +520,7 @@ void execute_load_store(CPUState *cpu, DecodedInstruction *d) {
           
                 offset = d->simm19 * 4;
                 addr = cpu->PC + offset;
+                d->L = 1;
                 break;
         }
         if (d->L) {
