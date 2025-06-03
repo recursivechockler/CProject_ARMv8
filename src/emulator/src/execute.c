@@ -243,16 +243,27 @@ void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
 
         case OP_MOVK: {
             uint64_t old_full = cpu_get_reg(cpu, d->Rd);
+        
+            // (A1) The decoder has already done:   d->imm := (imm16 << (hw*16))
+            //       So d->imm sits exactly in the bits that MOVK will overwrite.
+            uint64_t shifted_imm = (uint64_t)d->imm;           // already at [hw*16..hw*16+15]
+        
+            // Build a 64-bit mask (0xFFFF << (hw*16)) that covers exactly those 16 bits:
+            uint64_t halfword_mask = ((uint64_t)0xFFFF) << ( (unsigned)d->hw * 16 );
+        
             if (d->sf) {
-                uint64_t mask = d->imm;
-                cpu_set_reg(cpu, d->Rd, (old_full & ~mask) | mask);
+                // 64-bit mode: clear that half-word and OR in the pre-shifted immediate.
+                uint64_t result = (old_full & ~halfword_mask) | shifted_imm;
+                cpu_set_reg(cpu, d->Rd, result);
             } else {
-                // CHANGED: in 32-bit mode, only low 32 bits are updated
-                uint32_t old32 = (uint32_t)old_full;         /* CHANGED */
-                uint32_t imm32 = (uint32_t)d->imm;           /* CHANGED */
-                uint32_t res32 = (old32 & ~imm32) | imm32;   /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32);    /* CHANGED: zero-extend */
+                // 32-bit mode: do everything in W-reg, then zero-extend
+                uint32_t old32    = (uint32_t)old_full;
+                uint32_t imm32    = (uint32_t)shifted_imm;           
+                uint32_t mask32   = (uint32_t)halfword_mask;
+                uint32_t result32 = (old32 & ~mask32) | imm32;
+                cpu_set_reg(cpu, d->Rd, (uint64_t)result32);
             }
+        
             break;
         }
 
