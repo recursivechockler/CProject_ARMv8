@@ -84,6 +84,7 @@ typedef struct {
     uint8_t Rd, Rn; // regs
     uint64_t imm; // immediate value (possibly shifted)
     uint8_t shift; // 0=none, 1=LSL #12
+    int32_t hw;
 
     // DP-REG fields
     RegOpcode regopc;

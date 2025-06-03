@@ -64,9 +64,9 @@ void read_dp_imm(uint32_t raw, DecodedInstruction* d) {
 
     // Wide move
     else if (opi == 0b101) {
-        int32_t hw    = bits(raw, 22, 21);
+        d->hw    = bits(raw, 22, 21);
         uint32_t imm16 = bits(raw, 20, 5);
-        d->imm        = (uint64_t)imm16 << (hw * 16);
+        d->imm        = (uint64_t)imm16 << ((d->hw) * 16);
         d->Rd         = bits(raw, 4, 0);
 
         switch(bits(raw, 30, 29)) {
