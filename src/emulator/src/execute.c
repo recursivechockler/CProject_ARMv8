@@ -586,30 +586,34 @@ bool execute_branch(CPUState *cpu, DecodedInstruction *d) {
     switch (d->condition) {
     case AL:
         if (d->branchType == DIRECT) {
-            cpu->PC = d->XnB; return true;
+            cpu->PC = cpu_get_reg(cpu, d->XnB); return true;
         } else {
             cpu->PC += d->offset; return true;
         } 
     case EQ:
         if (cpu->pstate.Z == 1) {cpu->PC += d->offset; return true;}
-        
+        break;
     case NE:
         if (cpu->pstate.Z == 0) {cpu->PC += d->offset; return true;}
-        
+        break;
     case GE:
         if (cpu->pstate.N == cpu->pstate.V) {cpu->PC += d->offset; return true;}
+        break;
     case LT:
         if (cpu->pstate.N != cpu->pstate.V) {cpu->PC += d->offset; return true;}
+        break;
     case GT:
         if (cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V) {
              cpu->PC += d->offset; return true;
         }
+        break;
         
     case LE:
         if (!(cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V)) {
             cpu->PC += d->offset; return true;
         }
-        
+        break;
+
     default:
         fprintf(stderr, "Unsuported Branch condition %d at PC=0x%016llx\n",
             d->condition, (unsigned long long)cpu->PC);
