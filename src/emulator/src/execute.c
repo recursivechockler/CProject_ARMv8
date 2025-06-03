@@ -455,14 +455,14 @@ void execute_dp_reg(CPUState *cpu, DecodedInstruction *d) {
 
             case ROP_MADD: {
                 uint64_t ra      = cpu_get_reg(cpu, d->Ra);
-                uint64_t product = op1 * op2;
+                uint64_t product = op1 * op2raw;
                 result = ra + product;
                 cpu_set_reg(cpu, d->Rd_r, result);
                 break;
             }
             case ROP_MSUB: {
                 uint64_t ra      = cpu_get_reg(cpu, d->Ra);
-                uint64_t product = op1 * op2;
+                uint64_t product = op1 * op2raw;
                 result = ra - product;
                 cpu_set_reg(cpu, d->Rd_r, result);
                 break;
