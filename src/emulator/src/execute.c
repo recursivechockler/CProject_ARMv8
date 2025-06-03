@@ -1,4 +1,4 @@
-#include "execute.h"
+#include "execute.h" //p
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -14,6 +14,47 @@ static inline void uint32_to_binstr(uint32_t v, char out[33]) {
     }
     out[32] = '\0';
 }
+
+void dump_registers_2(CPUState *cpu) {
+    FILE *out = stdout;
+    
+
+    fprintf(out, "Registers:\n");
+    for (int i = 0; i < 31; i++) {
+        fprintf(out, "X%02d = %016llx\n", 
+                i, (unsigned long long)cpu->regs[i]);
+    }
+    // PC
+    fprintf(out, "PC  = %016llx\n", (unsigned long long)cpu->PC);
+
+    // PSTATE flags in NZCV order
+    fprintf(out, "PSTATE : ");
+    fputc(cpu->pstate.N ? 'N' : '-', out);
+    fputc(cpu->pstate.Z ? 'Z' : '-', out);
+    fputc(cpu->pstate.C ? 'C' : '-', out);
+    fputc(cpu->pstate.V ? 'V' : '-', out);
+    fputc('\n', out);
+
+    
+}
+
+void dump_memory_2(CPUState *cpu) {
+    FILE *out = stdout;
+    
+
+    fprintf(out, "Non-zero memory:\n");
+    // MEM_SIZE is 2*1024*1024 from state.h
+    for (uint64_t addr = 0; addr < MEM_SIZE; addr += 4) {
+        uint32_t w = mem_read32(cpu, addr);
+        if (w != 0) {
+            fprintf(out, "0x%08llx: %08x\n",
+                    (unsigned long long)addr, w);
+        }
+    }
+
+    
+}
+
 
 // returns true if HALTED, false otherwise
 bool execute(CPUState *cpu, DecodedInstruction *d) {
@@ -38,15 +79,22 @@ bool execute(CPUState *cpu, DecodedInstruction *d) {
             }
             cpu->PC += 4;
             break;
+
         case HALT:
             return true;
         case UNKNOWN:
         default:
+            dump_registers_2(cpu);
+            dump_memory_2(cpu);
             fprintf(stderr, "Unhandled instruction at PC=0x%llx, %s\n", (unsigned long long)cpu->PC, bits);
             exit(EXIT_FAILURE);
     }
     return false;
 }
+
+
+
+
 
 static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amount, uint8_t sf) {
     if (amount == 0) return value;
@@ -68,150 +116,63 @@ static inline uint64_t apply_shift(uint64_t value, ShiftType type, uint8_t amoun
 }
 
 void execute_dp_imm(CPUState *cpu, DecodedInstruction *d) {
-    uint64_t op1_full = cpu_get_reg(cpu, d->Rn);
-    uint64_t op2_full = (uint64_t)d->imm;
-    uint64_t op1, op2;
-
-    if (d->sf == 0) {
-        // CHANGED: mask operands to 32 bits when sf == 0
-        op1 = (uint32_t)op1_full;          /* CHANGED */
-        op2 = (uint32_t)op2_full;          /* CHANGED */
-    } else {
-        op1 = op1_full;
-        op2 = op2_full;
-    }
+    uint64_t result;
+    uint64_t op1 = cpu_get_reg(cpu, d->Rn);
+    uint64_t op2 = (uint64_t)d->imm;
 
     switch (d->immopc) {
         case OP_ADD:
-            if (d->sf) {
-                uint64_t res = op1 + op2;
-                cpu_set_reg(cpu, d->Rd, res);
-            } else {
-                uint32_t uop1 = (uint32_t)op1;         /* CHANGED: operate on 32 bits */
-                uint32_t uop2 = (uint32_t)op2;         /* CHANGED */
-                uint32_t res32 = uop1 + uop2;          /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32); /* CHANGED: zero-extend back to 64 */
-            }
+            result = op1 + op2;
+            cpu_set_reg(cpu, d->Rd, result);
             break;
 
         case OP_ADDS:
-            if (d->sf) {
-                // 64-bit ADDS
-                uint64_t res = op1 + op2;
-                cpu_set_reg(cpu, d->Rd, res);
-                cpu->pstate.N = (res >> 63) & 1;
-                cpu->pstate.Z = (res == 0);
-                cpu->pstate.C = (res < op1);                 /* unsigned carry-out */
-                {
-                    bool lhs_neg = (op1 >> 63) & 1;
-                    bool rhs_neg = (op2 >> 63) & 1;
-                    bool res_neg = cpu->pstate.N;
-                    cpu->pstate.V = (lhs_neg == rhs_neg) && (res_neg != lhs_neg);
-                }
-            } else {
-                // 32-bit ADDS (mask to 32 bits everywhere)
-                uint32_t uop1 = (uint32_t)op1;                /* CHANGED */
-                uint32_t uop2 = (uint32_t)op2;                /* CHANGED */
-                uint32_t res32 = uop1 + uop2;                 /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32);     /* CHANGED: zero-extend result */
-
-                cpu->pstate.N = (res32 >> 31) & 1;            /* CHANGED: highest bit of 32-bit result */
-                cpu->pstate.Z = (res32 == 0);                 /* CHANGED */
-                cpu->pstate.C = (res32 < uop1);               /* CHANGED: carry-out from 32-bit */
-                {
-                    bool lhs_neg = (uop1 >> 31) & 1;           /* CHANGED: sign bit of operand */
-                    bool rhs_neg = (uop2 >> 31) & 1;           /* CHANGED */
-                    bool res_neg = cpu->pstate.N;             /* CHANGED */
-                    cpu->pstate.V = (lhs_neg == rhs_neg) && (res_neg != lhs_neg); /* CHANGED */
-                }
-            }
+            result = op1 + op2;
+            cpu_set_reg(cpu, d->Rd, result);
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            cpu->pstate.C = (result < op1);
+            bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
+            bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
+            bool res_neg = cpu->pstate.N;
+            cpu->pstate.V = (lhs_neg == rhs_neg) && (res_neg != lhs_neg);
             break;
-
-        case OP_SUB:
-            if (d->sf) {
-                uint64_t res = op1 - op2;
-                cpu_set_reg(cpu, d->Rd, res);
-            } else {
-                // 32-bit SUB (mask to 32 bits)
-                uint32_t uop1 = (uint32_t)op1;               /* CHANGED */
-                uint32_t uop2 = (uint32_t)op2;               /* CHANGED */
-                uint32_t res32 = uop1 - uop2;                /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32);    /* CHANGED: zero-extend result */
-            }
+            case OP_SUB:
+            result = op1 - op2;
+            cpu_set_reg(cpu, d->Rd, result);
             break;
-
+    
         case OP_SUBS:
-            if (d->sf) {
-                // 64-bit SUBS
-                uint64_t res = op1 - op2;
-                cpu_set_reg(cpu, d->Rd, res);
-                cpu->pstate.N = (res >> 63) & 1;
-                cpu->pstate.Z = (res == 0);
-                cpu->pstate.C = (op1 >= op2);                /* unsigned no-borrow */
-                {
-                    bool lhs_neg = (op1 >> 63) & 1;
-                    bool rhs_neg = (op2 >> 63) & 1;
-                    bool res_neg = cpu->pstate.N;
-                    cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg);
-                }
-            } else {
-                // 32-bit SUBS (mask to 32 bits)
-                uint32_t uop1 = (uint32_t)op1;               /* CHANGED */
-                uint32_t uop2 = (uint32_t)op2;               /* CHANGED */
-                uint32_t res32 = uop1 - uop2;                /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32);    /* CHANGED: zero-extend result */
-
-                cpu->pstate.N = (res32 >> 31) & 1;            /* CHANGED */
-                cpu->pstate.Z = (res32 == 0);                 /* CHANGED */
-                cpu->pstate.C = (uop1 >= uop2);               /* CHANGED: no-borrow */
-                {
-                    bool lhs_neg = (uop1 >> 31) & 1;           /* CHANGED */
-                    bool rhs_neg = (uop2 >> 31) & 1;           /* CHANGED */
-                    bool res_neg = cpu->pstate.N;             /* CHANGED */
-                    cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg); /* CHANGED */
-                }
+            result = op1 - op2;
+            cpu_set_reg(cpu, d->Rd, result);
+            cpu->pstate.N = (d->sf ? (result >> 63) : (result >> 31)) & 1;
+            cpu->pstate.Z = (result == 0);
+            cpu->pstate.C = (op1 >= op2);
+            {
+                bool lhs_neg = ((op1 >> (d->sf ? 63 : 31)) & 1);
+                bool rhs_neg = ((op2 >> (d->sf ? 63 : 31)) & 1);
+                bool res_neg = cpu->pstate.N;
+                cpu->pstate.V = (lhs_neg != rhs_neg) && (res_neg != lhs_neg);
             }
             break;
-
         case OP_MOVN:
-            if (d->sf) {
-                uint64_t val = ~d->imm;
-                cpu_set_reg(cpu, d->Rd, val);
-            } else {
-                uint32_t val32 = ~(uint32_t)d->imm;          /* CHANGED: mask to 32 bits */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)val32);     /* CHANGED: zero-extend */
-            }
+            cpu_set_reg(cpu, d->Rd, ~d->imm);
             break;
-
-        case OP_MOVZ:
-            if (d->sf) {
-                cpu_set_reg(cpu, d->Rd, d->imm);
-            } else {
-                uint32_t val32 = (uint32_t)d->imm;            /* CHANGED: mask to 32 bits */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)val32);      /* CHANGED: zero-extend */
-            }
+    
+          case OP_MOVZ:
+            cpu_set_reg(cpu, d->Rd, d->imm);
             break;
-
-        case OP_MOVK: {
-            uint64_t old_full = cpu_get_reg(cpu, d->Rd);
-            if (d->sf) {
-                uint64_t mask = d->imm;
-                cpu_set_reg(cpu, d->Rd, (old_full & ~mask) | mask);
-            } else {
-                // CHANGED: in 32-bit mode, only low 32 bits are updated
-                uint32_t old32 = (uint32_t)old_full;         /* CHANGED */
-                uint32_t imm32 = (uint32_t)d->imm;           /* CHANGED */
-                uint32_t res32 = (old32 & ~imm32) | imm32;   /* CHANGED */
-                cpu_set_reg(cpu, d->Rd, (uint64_t)res32);    /* CHANGED: zero-extend */
-            }
+    
+          case OP_MOVK: {
+            uint64_t old = cpu_get_reg(cpu, d->Rd);
+            uint64_t mask = (uint64_t)d->imm;
+            cpu_set_reg(cpu, d->Rd, (old & ~mask) | mask);
             break;
-        }
-
-        default:
-            fprintf(stderr,
-                    "Unsupported DP-IMM opcode %d at PC=0x%016llx\n",
-                    d->immopc,
-                    (unsigned long long)cpu->PC);
+          }
+    
+          default:
+            fprintf(stderr, "Unsupported DP-IMM opcode %d at PC=0x%016llx\n",
+                    d->immopc, (unsigned long long)cpu->PC);
             exit(EXIT_FAILURE);
     }
 }
@@ -505,34 +466,36 @@ bool execute_branch(CPUState *cpu, DecodedInstruction *d) {
     switch (d->condition) {
     case AL:
         if (d->branchType == DIRECT) {
-            cpu->PC = d->XnB; return true;
+            cpu->PC = d->XnB;
+            return true;
         } else {
-            cpu->PC += d->offset; return true;
-        } 
+            cpu->PC += d->offset;
+        } break;
     case EQ:
-        if (cpu->pstate.Z == 1) {cpu->PC += d->offset; return true;}
-        
+        if (cpu->pstate.Z == 1) cpu->PC += d->offset;
+        break;
     case NE:
-        if (cpu->pstate.Z == 0) {cpu->PC += d->offset; return true;}
-        
+        if (cpu->pstate.Z == 0) cpu->PC += d->offset;
+        break;
     case GE:
-        if (cpu->pstate.N == cpu->pstate.V) {cpu->PC += d->offset; return true;}
+        if (cpu->pstate.N == cpu->pstate.V) cpu->PC += d->offset;
+        break;
     case LT:
-        if (cpu->pstate.N != cpu->pstate.V) {cpu->PC += d->offset; return true;}
+        if (cpu->pstate.N != cpu->pstate.V) cpu->PC += d->offset;
+        break;
     case GT:
         if (cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V) {
-             cpu->PC += d->offset; return true;
+             cpu->PC += d->offset;
         }
-        
+        break;
     case LE:
         if (!(cpu->pstate.Z == 0 && cpu->pstate.N == cpu->pstate.V)) {
-            cpu->PC += d->offset; return true;
+            cpu->PC += d->offset;
         }
-        
+        break;
     default:
         fprintf(stderr, "Unsuported Branch condition %d at PC=0x%016llx\n",
             d->condition, (unsigned long long)cpu->PC);
         exit(EXIT_FAILURE);
     }
-    return false;   
 }
