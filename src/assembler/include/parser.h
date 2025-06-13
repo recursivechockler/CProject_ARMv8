@@ -22,6 +22,16 @@ typedef enum {
     OP_LDR,    OP_STR,  OP_INT     // .int directive
 } Opcode;
 
+typedef struct {
+    const char *mnemonic;
+    Opcode opcode;
+    int arity;
+} MnemonicEntry;
+
+void init_mnemonic_table(void);
+
+#define MNEMONIC_TABLE_SIZE 64  // power of 2 to simplify modulo with &
+
 //──── Condition codes for conditional branches (b.cond) ─────────────────────────
 typedef enum {
     COND_EQ, COND_NE, COND_GE, COND_LT,

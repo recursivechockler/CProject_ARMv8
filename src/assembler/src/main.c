@@ -18,6 +18,9 @@ int main(int argc, char **argv) {
     SymTab symtab;
     symtab_init(&symtab);
 
+    // 1.5) Initialize the mnemonic lookup table
+    init_mnemonic_table();
+
     // 2) First pass: collect all labels
     if (first_pass(argv[1], &symtab) != 0) {
         fprintf(stderr, "Error: first_pass failed\n");
