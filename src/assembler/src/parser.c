@@ -9,7 +9,7 @@
 #include <string.h>
 
 // Map string mnemonic → Opcode+CondCode and operand count
-
+// this is the list used within init mnemonic table
 MnemonicEntry mnemonic_table[MNEMONIC_TABLE_SIZE];
 
 static uint32_t hash_mnemonic(const char *s) {
@@ -21,7 +21,10 @@ static uint32_t hash_mnemonic(const char *s) {
     return hash;
 }
 
+
 void init_mnemonic_table(void) {
+
+    // defines a list of structs, mnemonic; opcode; arity (number of tokens left to parse)
     struct {
         const char *mnemonic;
         Opcode opcode;
@@ -45,12 +48,15 @@ void init_mnemonic_table(void) {
         {".int", OP_INT, 1},
     };
 
+
     for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
-        uint32_t hash = hash_mnemonic(entries[i].mnemonic);
-        uint32_t idx = hash % MNEMONIC_TABLE_SIZE;
+        uint32_t hash = hash_mnemonic(entries[i].mnemonic); // computes a hash based on the mnemonic e.g "add"
+        uint32_t idx = hash % MNEMONIC_TABLE_SIZE; // modulos the hash so it lies with the mnemonic list
+        // linear probing if this spot in the list is taken, we take the next available place (this stops collisions)
         while (mnemonic_table[idx].mnemonic != NULL) {
-            idx = (idx + 1) % MNEMONIC_TABLE_SIZE;
+            idx = (idx + 1) % MNEMONIC_TABLE_SIZE; 
         }
+        // setting the value at this index for easy access
         mnemonic_table[idx] = (MnemonicEntry){
             .mnemonic = entries[i].mnemonic,
             .opcode = entries[i].opcode,
@@ -64,6 +70,7 @@ static bool lookup_mnemonic(const char *m, Opcode *out_op, int *out_arity) {
     uint32_t hash = hash_mnemonic(m);
     uint32_t idx = hash % MNEMONIC_TABLE_SIZE;
 
+    // searches the list until we find the mnemonic by reverse engineering the linear probing
     for (int i = 0; i < MNEMONIC_TABLE_SIZE; i++) {
         const MnemonicEntry *entry = &mnemonic_table[idx];
         if (entry->mnemonic && strcmp(entry->mnemonic, m) == 0) {
@@ -94,6 +101,7 @@ bool mnemonic_to_opcode(const char *m, Opcode *out_op, CondCode *out_cond, int *
         return true;
     }
 
+    // else we have a regular mnemonic we can look up
     return lookup_mnemonic(m, out_op, out_arity);
 }
 
@@ -207,10 +215,11 @@ static Operand parse_mem_operand(const char *tok) {
     return (Operand){0}; // Fallback
 }
 
+
 static Operand parse_operand(const char *tok) {
-    if (tok[0] == '#') return parse_immediate(tok);
-    if (tok[0] == '=' || tok[0] == '[') return parse_mem_operand(tok);
-    if (tok[0] == 'x' || tok[0] == 'w' || strcmp(tok, "sp") == 0 || strcmp(tok, "wsp") == 0)
+    if (tok[0] == '#') return parse_immediate(tok); // if it is immediate
+    if (tok[0] == '=' || tok[0] == '[') return parse_mem_operand(tok); // if it is memory
+    if (tok[0] == 'x' || tok[0] == 'w' || strcmp(tok, "sp") == 0 || strcmp(tok, "wsp") == 0) // if it is a register
         return parse_register(tok);
     return parse_label(tok); // assume label if not immediate or register
 }

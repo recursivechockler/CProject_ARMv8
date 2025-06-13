@@ -25,6 +25,8 @@ typedef enum {
 typedef struct {
     const char *mnemonic;
     Opcode opcode;
+
+    // number of tokens to expect after "ldr" or "b.ne"
     int arity;
 } MnemonicEntry;
 
@@ -92,7 +94,7 @@ typedef struct {
 
 //──── The IR node for one instruction or directive ──────────────────────────────
 typedef struct {
-    uint32_t  address;   // byte offset in the final binary
+    uint32_t  address;   // address to load this instruction in memory
     Opcode    opcode;    // which operation
     CondCode  cond;      // only if opcode==OP_B_COND
     uint8_t   num_ops;   // count of valid entries in ops[]
