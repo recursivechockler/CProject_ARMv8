@@ -55,29 +55,29 @@ uint32_t encode_ir(const IRInstr *I) {
         }
         break;
     }
-      case OP_ADD: case OP_ADDS:
+        case OP_ADD: case OP_ADDS:
     case OP_SUB: case OP_SUBS: {
-        // Determine SF, op and S bits
-        uint32_t op    = (I->opcode==OP_SUB  || I->opcode==OP_SUBS ) ? 1 : 0; // bit-30
-        uint32_t Sflag = (I->opcode==OP_ADDS || I->opcode==OP_SUBS) ? 1 : 0;  // bit-29
+        uint32_t sf    = I->ops[0].reg.is_64 ? 1 : 0;
+        uint32_t op    = (I->opcode==OP_SUB  || I->opcode==OP_SUBS ) ? 1 : 0;
+        uint32_t Sflag = (I->opcode==OP_ADDS || I->opcode==OP_SUBS) ? 1 : 0;
 
         if (I->ops[2].type == OP_TYPE_IMM) {
-            // — immediate form (12-bit, optional shift by 12) :contentReference[oaicite:0]{index=0}
+            // immediate form (12-bit, optional shift by 12)
             uint32_t imm  = (uint32_t)I->ops[2].imm & 0xFFF;
-            uint32_t sh   = (I->ops[2].shift_amt == 12 ? 1 : 0);             // bit-22
+            uint32_t sh   = (I->ops[2].shift_amt == 12) ? 1 : 0;
 
             w = (sf    << 31)
               | (op    << 30)
-                    /* for ADD/SUB imm the S bit is encoded in 'op' bits[30:29] */
-              | (0b100 << 26)    // class = Data-Processing Immediate
-              | (0b010 << 23)    // sub-class = Add/Sub
+              | (Sflag << 29)    // ← ensure the 'adds' sets the S bit
+              | (0b100 << 26)    // Data-Processing Immediate
+              | (0b010 << 23)    // Add/Sub
               | (sh   << 22)
               | (imm  << 10)
               | (I->ops[1].reg.reg_no << 5)
               |  I->ops[0].reg.reg_no;
         } else {
-            /* shifted-register form */
-            const uint32_t opcode_reg = 0b1011;   /* bits[27:24] */
+            // your existing shifted-register arm, unchanged
+            const uint32_t opcode_reg = 0b1011;
             uint32_t shift_code = 0;
             switch (I->ops[2].shift) {
                 case SHIFT_NONE: shift_code = 0; break;
@@ -93,13 +93,14 @@ uint32_t encode_ir(const IRInstr *I) {
               | (Sflag      << 29)
               | (opcode_reg << 24)
               | (shift_code << 22)
-              | (I->ops[2].reg.reg_no << 16)
+              | (I->ops[2].reg.reg_no  << 16)
               | (imm6       << 10)
-              | (I->ops[1].reg.reg_no << 5)
+              | (I->ops[1].reg.reg_no  <<  5)
               |  I->ops[0].reg.reg_no;
         }
         break;
     }
+
 
       // ---- Wide-Move (MOVZ/MOVN/MOVK)  :contentReference[oaicite:1]{index=1}
       case OP_MOVZ: case OP_MOVN: case OP_MOVK: {
@@ -121,74 +122,119 @@ uint32_t encode_ir(const IRInstr *I) {
 
       // ---- Data-Processing, Register (AND/ANDS/ORR/EOR/BIC/EON)  :contentReference[oaicite:2]{index=2}
       // and Multiply (MADD/MSUB)
-      case OP_AND: case OP_ANDS:
+    case OP_AND: case OP_ANDS:
     case OP_ORR: case OP_EOR:
     case OP_BIC: case OP_EON:
     case OP_BICS:
     case OP_MADD: case OP_MSUB: {
-        // TST pseudo-op: encode ANDS with 2 operands → Rd=ZR, set flags
-        if (I->opcode == OP_ANDS && I->num_ops == 2) {
-            uint32_t sf = I->ops[0].reg.is_64 ? 1 : 0;
-            uint32_t Rn = I->ops[0].reg.reg_no;
-            uint32_t Rm = I->ops[1].reg.reg_no;
-            w = (sf << 31)
-              | (0b11 << 29)       // op=1, S=1
-              | (0   << 28)        // R=0
-              | (0b101 << 25)      // Data-Proc-Reg group
-              | (Rm << 16)
-              | (Rn <<  5)
-              | 31;                // Rd = ZR
+        // SF = 1 for 64-bit, 0 for 32-bit
+        uint32_t sf = I->ops[0].reg.is_64 ? 1 : 0;
+
+        // --- All ANDS (tst + ands) ---
+        if (I->opcode == OP_ANDS) {
+            // 2-operand ANDS → TST: Rd = ZR, no shift
+            if (I->num_ops == 2) {
+                uint32_t Rn = I->ops[0].reg.reg_no;
+                uint32_t Rm = I->ops[1].reg.reg_no;
+                w = BITS(sf,31,31)
+                  | BITS(0b11,30,29)       // opc = ANDS
+                  | BITS(0,28,28)          // M = 0
+                  | BITS(0b101,27,25)
+                  | BITS(0,24,24)
+                  | BITS(0,23,22)          // shift = LSL #0
+                  | BITS(0,21,21)          // N = 0
+                  | BITS(Rm,20,16)
+                  | BITS(0,15,10)          // imm6 = 0
+                  | BITS(Rn,9,5)
+                  | BITS(31,4,0);          // Rd = ZR
+            }
+            // 3-operand ANDS → Rd = dest reg, with shift and imm6
+            else {
+                uint32_t Rn = I->ops[1].reg.reg_no;
+                uint32_t Rm = I->ops[2].reg.reg_no;
+                // shift type to bits[23:22]
+                uint32_t shift;
+                switch (I->ops[2].shift) {
+                    case SHIFT_NONE: shift = 0; break;
+                    case LSL:        shift = 0; break;
+                    case LSR:        shift = 1; break;
+                    case ASR:        shift = 2; break;
+                    case ROR:        shift = 3; break;
+                    default:         shift = 0; break;
+                }
+                uint32_t imm6 = I->ops[2].shift_amt & 0x3F;
+                uint32_t Rd   = I->ops[0].reg.reg_no;
+                w = BITS(sf,31,31)
+                  | BITS(0b11,30,29)       // opc = ANDS
+                  | BITS(0,28,28)          // M = 0
+                  | BITS(0b101,27,25)
+                  | BITS(0,24,24)
+                  | BITS(shift,23,22)
+                  | BITS(0,21,21)          // N = 0
+                  | BITS(Rm,20,16)
+                  | BITS(imm6,15,10)
+                  | BITS(Rn,9,5)
+                  | BITS(Rd,4,0);
+            }
             break;
         }
 
-        // --- the rest of your MUL vs LOGICAL code (unchanged) ---
-        bool is_mul = (I->opcode == OP_MADD || I->opcode == OP_MSUB);
-        uint32_t M   = is_mul ? 1 : 0;
-        uint32_t opc = 0;
-        uint32_t opr = 0;
-        if (is_mul) {
-            // MADD/MSUB path
-            opc = 0b00;
-            opr = 0b1000;
-        } else {
-            // logical (ANDS/ORR/EOR/BIC/EON/BICS)
-            opc = (I->opcode==OP_AND  || I->opcode==OP_ANDS) ? 0b00
-                : (I->opcode==OP_ORR)                ? 0b01
-                : (I->opcode==OP_EOR)                ? 0b10
-                : 0b00;
-            bool N = (I->opcode==OP_BIC||I->opcode==OP_EON||I->opcode==OP_BICS);
-            opr = (0<<3)|(0<<2)|N;
+        // --- MADD / MSUB ---
+        if (I->opcode == OP_MADD || I->opcode == OP_MSUB) {
+            uint32_t Rm = I->ops[2].reg.reg_no;
+            uint32_t Ra = I->ops[3].reg.reg_no;
+            uint32_t Rn = I->ops[1].reg.reg_no;
+            uint32_t Rd = I->ops[0].reg.reg_no;
+            w = BITS(sf,31,31)
+              | BITS(0b00,30,29)      // opc = 00
+              | BITS(1,28,28)         // M = 1
+              | BITS(0b101,27,25)
+              | BITS(0b1000,24,21)    // opr field
+              | BITS(Rm,20,16)
+              | BITS(Ra,15,10)
+              | BITS(Rn,9,5)
+              | BITS(Rd,4,0);
+            break;
         }
 
-        // shift / rm / imm6 / rn / rd / ra
-        uint32_t shift_code = 0;
+        // --- Other logical / logical-set-flags (AND, ORR, EOR, BIC, ORN, EON, BICS) ---
+        uint32_t opc, N;
+        switch (I->opcode) {
+            case OP_AND:  opc = 0b00; N = 0; break;
+            case OP_ORR:  opc = 0b01; N = 0; break;
+            case OP_EOR:  opc = 0b10; N = 0; break;
+            case OP_BIC:  opc = 0b00; N = 1; break;
+            case OP_ORN:  opc = 0b01; N = 1; break;
+            case OP_EON:  opc = 0b10; N = 1; break;
+            case OP_BICS: opc = 0b00; N = 1; break;
+            default:      opc = 0b00; N = 0; break;
+        }
+        uint32_t shift = 0;
         switch (I->ops[2].shift) {
-            case SHIFT_NONE: shift_code = 0; break;
-            case LSL:        shift_code = 0; break;
-            case LSR:        shift_code = 1; break;
-            case ASR:        shift_code = 2; break;
-            case ROR:        shift_code = 3; break;
+            case SHIFT_NONE: shift = 0; break;
+            case LSL:        shift = 0; break;
+            case LSR:        shift = 1; break;
+            case ASR:        shift = 2; break;
+            case ROR:        shift = 3; break;
+            default:         shift = 0; break;
         }
-        uint32_t imm6 = (uint32_t)I->ops[2].shift_amt & 0x3F;
-        uint32_t rm   = I->ops[2].reg.reg_no;
-        uint32_t rn   = I->ops[1].reg.reg_no;
-        uint32_t rd   = I->ops[0].reg.reg_no;
-        uint32_t ra   = is_mul ? I->ops[3].reg.reg_no : 0;
-
+        uint32_t imm6 = I->ops[2].shift_amt & 0x3F;
+        uint32_t Rm   = I->ops[2].reg.reg_no;
+        uint32_t Rn   = I->ops[1].reg.reg_no;
+        uint32_t Rd   = I->ops[0].reg.reg_no;
         w = BITS(sf,31,31)
           | BITS(opc,30,29)
-          | BITS(M,28,28)
+          | BITS(0,28,28)         // M = 0
           | BITS(0b101,27,25)
-          | BITS(opr,24,21)
-          | BITS(shift_code,22,21)
-          | BITS(rm,20,16)
+          | BITS(0,24,24)
+          | BITS(shift,23,22)
+          | BITS(N,21,21)
+          | BITS(Rm,20,16)
           | BITS(imm6,15,10)
-          | BITS(rn,9,5)
-          | BITS(rd,4,0)
-          | (is_mul ? BITS(ra,11,10) : 0);
+          | BITS(Rn,9,5)
+          | BITS(Rd,4,0);
         break;
     }
-
       // ---- Branches  :contentReference[oaicite:3]{index=3}
       case OP_B: {
         int32_t imm  = ((int32_t)I->ops[0].imm - (int32_t)I->address) >> 2;
