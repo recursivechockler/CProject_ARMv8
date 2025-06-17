@@ -4,33 +4,40 @@
 // ─────────────────
 // Implements first_pass and second_pass as described above.
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-#include "tokenizer.h"
-#include "parser.h"
-#include "encoder.h"
-#include "symtab.h"
-#include "writer.h"
 #include "passes.h"
+#include "tokenizer.h"
+#include "symtab.h"
+#include "parser.h"
+#include "writer.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
 
-/**
- * First pass: open file and record label→address in symtab.
- */
 int first_pass(const char *file_in, SymTab *symtab) {
     FILE *f = fopen(file_in, "r");
     if (!f) return -1;
+    char *line = NULL;
+    size_t len = 0;
+    ssize_t read;
+    uint32_t addr = 0;
 
-    char   line[512];
-    uint32_t address = 0;
-
-    while (fgets(line, sizeof line, f)) {
-        // TODO: strip comments and whitespace
-        // If line starts with "label:", extract label and symtab_insert(label,address)
-        // Else if non-empty, address += 4
+    while ((read = getline(&line, &len, f)) != -1) {
+        int cnt;
+        char **tok = tokenize_line(line, &cnt);
+        if (cnt > 0) {
+            char *t0 = tok[0];
+            size_t L = strlen(t0);
+            if (t0[L-1] == ':') {
+                t0[L-1] = '\0';
+                symtab_insert(symtab, t0, addr);
+                free_tokens(tok, cnt);
+                continue;
+            }
+            addr += 4;
+        }
+        free_tokens(tok, cnt);
     }
-
+    free(line);
     fclose(f);
     return 0;
 }
