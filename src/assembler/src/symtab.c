@@ -23,3 +23,15 @@ void symtab_destroy(SymTab *st) {
     st->count   = 0;
     st->capacity= 0;
 }
+
+void symtab_insert(SymTab *st, const char *label, uint32_t addr) {
+    // grow
+    if (st->count == st->capacity) {
+        size_t nc = st->capacity ? st->capacity * 2 : 16;
+        st->entries = realloc(st->entries, nc * sizeof(*st->entries));
+        st->capacity = nc;
+    }
+    st->entries[st->count].label = strdup(label);
+    st->entries[st->count].addr  = addr;
+    st->count++;
+}
