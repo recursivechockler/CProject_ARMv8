@@ -105,6 +105,13 @@ IRInstr *parse_ir(char **tokens, int count, uint32_t address) {
         free(I);
         return NULL;
     }
+    
+    if (I->opcode == OP_INT && count > 1 && tokens[1][0] != '#') {
+        char buf[64];
+        snprintf(buf, sizeof buf, "#%s", tokens[1]);
+        free(tokens[1]);
+        tokens[1] = strdup(buf);
+    }
 
     // 2) parse the fixed number of operands
     for (int i = 0; i < I->num_ops; i++) {

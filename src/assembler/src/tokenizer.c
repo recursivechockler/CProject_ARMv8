@@ -1,30 +1,32 @@
+// src/tokenizer.c
 
 #include "tokenizer.h"
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 
+// Splits a line into tokens on whitespace *or* commas. 
+// Caller must free with free_tokens.
 char **tokenize_line(const char *line, int *out_count) {
-    // Duplicate line for strtok_r
+    // 1) Make a writable copy and turn commas into spaces
     char *copy = strdup(line);
-    char *saveptr;
-    char *word;
-    char **tokens = NULL;
-    int count = 0;
+    for (char *p = copy; *p; ++p) {
+        if (*p == ',') *p = ' ';
+    }
 
-    word = strtok_r(copy, " \t\r\n", &saveptr);
-    while (word) {
-        // Remove trailing comma if present
-        size_t len = strlen(word);
-        if (len > 0 && word[len-1] == ',') {
-            word[len-1] = '\0';
+    // 2) Tokenize on whitespace
+    int    capacity = 8;
+    int    count    = 0;
+    char **tokens   = malloc(capacity * sizeof *tokens);
+    char  *saveptr, *tok;
+    tok = strtok_r(copy, " \t\r\n", &saveptr);
+    while (tok) {
+        if (count == capacity) {
+            capacity *= 2;
+            tokens = realloc(tokens, capacity * sizeof *tokens);
         }
-        // Skip empty
-        if (*word) {
-            tokens = realloc(tokens, sizeof(*tokens) * (count + 1));
-            tokens[count++] = strdup(word);
-        }
-        word = strtok_r(NULL, " \t\r\n", &saveptr);
+        tokens[count++] = strdup(tok);
+        tok = strtok_r(NULL, " \t\r\n", &saveptr);
     }
     free(copy);
 
