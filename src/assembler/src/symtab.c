@@ -35,3 +35,13 @@ void symtab_insert(SymTab *st, const char *label, uint32_t addr) {
     st->entries[st->count].addr  = addr;
     st->count++;
 }
+
+bool symtab_lookup(const SymTab *st, const char *label, uint32_t *out_addr) {
+    for (size_t i = 0; i < st->count; i++) {
+        if (strcmp(st->entries[i].label, label) == 0) {
+            *out_addr = st->entries[i].addr;
+            return true;
+        }
+    }
+    return false;
+}
