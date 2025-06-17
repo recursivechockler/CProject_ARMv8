@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "symtab.h"
 #include "passes.h"
+#include "parser.h"
 
 int main(int argc, char **argv) {
     if (argc != 3) {
