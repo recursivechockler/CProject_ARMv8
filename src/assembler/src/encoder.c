@@ -12,25 +12,96 @@ uint32_t encode_ir(const IRInstr *I) {
     uint32_t sf = I->ops[0].type==OP_TYPE_REG && I->ops[0].reg.is_64 ? 1 : 1; // all our ops are X-reg for 64-bit
     switch (I->opcode) {
       // ---- Data-Processing, Immediate (ADD/ADDS/SUB/SUBS)  
-      case OP_ADD: case OP_ADDS:
-      case OP_SUB: case OP_SUBS: {
-        bool set_flags = (I->opcode==OP_ADDS||I->opcode==OP_SUBS);
-        uint32_t opc = (I->opcode==OP_SUB||I->opcode==OP_SUBS) ? 0b10 : 0b00;
-        if (set_flags) opc |= 0b01;
-        uint64_t imm = I->ops[2].imm;
-        uint32_t sh   = I->ops[2].shift_amt==12 ? 1 : 0;
-        uint32_t rn   = I->ops[1].reg.reg_no;
-        uint32_t rd   = I->ops[0].reg.reg_no;
-        w = BITS(sf, 31,31)
-          | BITS(opc,30,29)
-          | BITS(0b100,28,26)           // 1 0 0
-          | BITS(0b010,25,23)           // opi = Arithmetic
-          | BITS(sh,22,22)
-          | BITS(imm,21,10)
-          | BITS(rn,9,5)
-          | BITS(rd,4,0);
+      case OP_CMP: case OP_CMN: {
+        bool is_cmn = (I->opcode == OP_CMN);
+        uint32_t sf   = I->ops[0].reg.is_64 ? 1 : 0;
+        uint32_t opS  = is_cmn ? 0b01 : 0b11;  // bits[30:29]
+
+        if (I->ops[1].type == OP_TYPE_IMM) {
+            uint32_t imm = (uint32_t)I->ops[1].imm & 0xFFF;
+            uint32_t sh  = (I->ops[1].shift_amt == 12);
+            w = (sf << 31)
+              | (opS << 29)
+              | (0b100 << 26)     /* Data-Processing Immediate */
+              | (0b010 << 23)     /* Add/Sub */
+              | (sh   << 22)
+              | (imm  << 10)
+              | (I->ops[0].reg.reg_no << 5)
+              | 31;               /* Rd = ZR */
+        } else {
+            const uint32_t opcode_reg = 0b1011;   /* bits[27:24] */
+            uint32_t op   = is_cmn ? 0 : 1;       /* 0=ADD (CMN), 1=SUB (CMP) */
+            uint32_t S    = 1;
+            uint32_t shift_code = 0;
+            switch (I->ops[1].shift) {
+                case SHIFT_NONE: shift_code = 0; break;
+                case LSL:        shift_code = 0; break;
+                case LSR:        shift_code = 1; break;
+                case ASR:        shift_code = 2; break;
+                case ROR:        shift_code = 3; break;
+                default:         shift_code = 0; break;
+            }
+            uint32_t imm6 = (uint32_t)I->ops[1].shift_amt & 0x3F;
+            uint32_t rm   = I->ops[1].reg.reg_no;
+            uint32_t rn   = I->ops[0].reg.reg_no;
+            w = (sf << 31)
+              | (op << 30)
+              | (S  << 29)
+              | (opcode_reg << 24)
+              | (shift_code  << 22)
+              | (rm          << 16)
+              | (imm6        << 10)
+              | (rn          << 5)
+              | 31;
+        }
         break;
-      }
+    }
+      case OP_ADD: case OP_ADDS:
+    case OP_SUB: case OP_SUBS: {
+        // Determine SF, op and S bits
+        uint32_t sf    = I->ops[0].reg.is_64 ? 1 : 0;                         // bit-31
+        uint32_t op    = (I->opcode==OP_SUB  || I->opcode==OP_SUBS ) ? 1 : 0; // bit-30
+        uint32_t Sflag = (I->opcode==OP_ADDS || I->opcode==OP_SUBS) ? 1 : 0;  // bit-29
+
+        if (I->ops[2].type == OP_TYPE_IMM) {
+            // — immediate form (12-bit, optional shift by 12) :contentReference[oaicite:0]{index=0}
+            uint32_t imm  = (uint32_t)I->ops[2].imm & 0xFFF;
+            uint32_t sh   = (I->ops[2].shift_amt == 12 ? 1 : 0);             // bit-22
+
+            w = (sf    << 31)
+              | (op    << 30)
+                    /* for ADD/SUB imm the S bit is encoded in 'op' bits[30:29] */
+              | (0b100 << 26)    // class = Data-Processing Immediate
+              | (0b010 << 23)    // sub-class = Add/Sub
+              | (sh   << 22)
+              | (imm  << 10)
+              | (I->ops[1].reg.reg_no << 5)
+              |  I->ops[0].reg.reg_no;
+        } else {
+            /* shifted-register form */
+            const uint32_t opcode_reg = 0b1011;   /* bits[27:24] */
+            uint32_t shift_code = 0;
+            switch (I->ops[2].shift) {
+                case SHIFT_NONE: shift_code = 0; break;
+                case LSL:        shift_code = 0; break;
+                case LSR:        shift_code = 1; break;
+                case ASR:        shift_code = 2; break;
+                case ROR:        shift_code = 3; break;
+                default:         shift_code = 0; break;
+            }
+            uint32_t imm6 = (uint32_t)I->ops[2].shift_amt & 0x3F;
+            w = (sf         << 31)
+              | (op         << 30)
+              | (Sflag      << 29)
+              | (opcode_reg << 24)
+              | (shift_code << 22)
+              | (I->ops[2].reg.reg_no << 16)
+              | (imm6       << 10)
+              | (I->ops[1].reg.reg_no << 5)
+              |  I->ops[0].reg.reg_no;
+        }
+        break;
+    }
 
       // ---- Wide-Move (MOVZ/MOVN/MOVK)  :contentReference[oaicite:1]{index=1}
       case OP_MOVZ: case OP_MOVN: case OP_MOVK: {
@@ -116,32 +187,36 @@ uint32_t encode_ir(const IRInstr *I) {
 
       // ---- Single Data Transfer (LDR/STR)  :contentReference[oaicite:4]{index=4}
       case OP_LDR: case OP_STR: {
-        bool is_load = (I->opcode==OP_LDR);
-        uint32_t L   = is_load ? 1 : 0;
-        uint32_t U   = 1;  // unsigned offset only
-        uint32_t sfb = I->ops[0].reg.is_64 ? 1 : 0;
-        uint32_t rt  = I->ops[0].reg.reg_no;
-        uint32_t rn  = I->ops[1].mem.base_reg;
-        uint32_t off = I->ops[1].mem.offset;
-        if (I->ops[1].mem.mode == AM_LITERAL) {
-          int32_t imm = ((int32_t)I->ops[1].mem.offset - (int32_t)I->address) >> 2;
-          w = BITS(0b001110,31,26)
-            | BITS(sfb,22,22)
-            | BITS((uint32_t)(imm & 0x7FFFF),5,5)  // simm19
-            | BITS(rt,4,0);
+        bool is_load = (I->opcode == OP_LDR);
+        uint32_t sfb  = I->ops[0].reg.is_64 ? 1 : 0;
+        uint32_t rt   = I->ops[0].reg.reg_no;
+
+        if (I->ops[1].type == OP_TYPE_IMM) {
+            /* literal load: simm19 */
+            int32_t off19 = (((int32_t)I->ops[1].imm) - (int32_t)I->address) >> 2;
+            uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
+            w = (sfb << 30)
+              | (0b011000 << 24)
+              | (simm << 5)
+              |  rt;
         } else {
-          uint32_t imm12 = rt && sfb ? off/8 : off/4;
-          w = BITS(1,31,31)
-            | BITS(sfb,30,30)
-            | BITS(0b1110010,29,23)
-            | BITS(U,23,23)
-            | BITS(L,22,22)
-            | BITS(imm12,21,10)
-            | BITS(rn,9,5)
-            | BITS(rt,4,0);
+            /* unsigned offset form */
+            uint32_t L     = is_load ? 1 : 0;
+            uint32_t U     = 1;
+            uint32_t rn    = I->ops[1].mem.base_reg;
+            uint32_t off   = I->ops[1].mem.offset;
+            uint32_t imm12 = (sfb ? off/8 : off/4) & 0xFFF;
+            w = (1U        << 31)
+              | (sfb       << 30)
+              | (0b1110010 << 23)
+              | (U         << 23)
+              | (L         << 22)
+              | (imm12     << 10)
+              | (rn        << 5)
+              |  rt;
         }
         break;
-      }
+    }
 
       // ---- .int pseudo-op
       case OP_INT:
