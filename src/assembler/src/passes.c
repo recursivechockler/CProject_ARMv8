@@ -42,34 +42,53 @@ int first_pass(const char *file_in, SymTab *symtab) {
     return 0;
 }
 
-/**
- * Second pass: tokenize, parse to IR, resolve labels, encode, and write.
- */
 int second_pass(const char *file_in, const char *file_out, SymTab *symtab) {
-    FILE      *f = fopen(file_in, "r");
+    FILE *f = fopen(file_in, "r");
     if (!f) return -1;
+    char *line = NULL;
+    size_t len = 0;
+    ssize_t read;
+    uint32_t addr = 0;
 
-    uint32_t  *words = NULL;
-    size_t      cap  = 0, cnt = 0;
-    char        line[512];
-    uint32_t    address = 0;
+    IRInstr **list = NULL;
+    size_t count = 0;
 
-    while (fgets(line, sizeof line, f)) {
-        // TODO:
-        // 1) skip label-only lines
-        // 2) tokenize_line(line,&n) → tokens[]
-        // 3) IRInstr *ir = parse_ir(tokens,n,address);
-        // 4) resolve any OP_TYPE_LABEL in ir->ops via symtab_lookup
-        // 5) uint32_t w = encode_ir(ir);
-        // 6) append w to words[] (grow cap if needed)
-        // 7) free_ir(ir); free_tokens(tokens,n);
-        // 8) address += 4
+    while ((read = getline(&line, &len, f)) != -1) {
+        int cnt;
+        char **tok = tokenize_line(line, &cnt);
+        if (cnt > 0) {
+            char *t0 = tok[0];
+            size_t L = strlen(t0);
+            if (t0[L-1] != ':') {
+                // resolve label operands if any
+                for (int i = 0; i < cnt; i++) {
+                    if (tok[i][0] != '#' && tok[i][0] != 'x' && tok[i][0] != 'w' && tok[i][0] != '[' && tok[i][0] != '=') {
+                        uint32_t sym_addr;
+                        if (symtab_lookup(symtab, tok[i], &sym_addr)) {
+                            // rewrite token to immediate
+                            char buf[32];
+                            snprintf(buf, sizeof(buf), "#%u", sym_addr);
+                            free(tok[i]);
+                            tok[i] = strdup(buf);
+                        }
+                    }
+                }
+                IRInstr *ir = parse_ir(tok, cnt, addr);
+                list = realloc(list, sizeof(*list) * (count+1));
+                list[count++] = ir;
+                addr += 4;
+            }
+        }
+        free_tokens(tok, cnt);
     }
-
+    free(line);
     fclose(f);
 
-    // Write out collected words[]
-    int err = write_output(file_out, words, cnt);
-    free(words);
-    return err;
+    // write binary
+    write_output(file_out, list, count);
+
+    // cleanup
+    for (size_t i = 0; i < count; i++) free_ir(list[i]);
+    free(list);
+    return 0;
 }
