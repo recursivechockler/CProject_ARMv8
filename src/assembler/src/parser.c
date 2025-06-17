@@ -121,23 +121,27 @@ IRInstr *parse_ir(char **tokens, int count, uint32_t address) {
     // 3) Optional shift suffix on last operand:
     //    e.g. add x0, x1, #5, lsl #12
     {
-        int base_ops = I->num_ops;
-        // we need at least: mnemonic + base_ops + shift + amount
-        if (count >= base_ops + 3) {
-            const char *sh = tokens[base_ops + 1];     // "lsl" or "lsr"
-            const char *amt_tok = tokens[base_ops + 2];// "#12"
-            int amt = atoi(amt_tok + 1);               // skip '#'
-            if (strcmp(sh, "lsl") == 0) {
-                I->ops[base_ops - 1].shift     = LSL;
-                I->ops[base_ops - 1].shift_amt = amt;
+    int base_ops = I->num_ops;
+    // need at least: mnemonic + base_ops + shift + amount
+    if (count >= base_ops + 3) {
+        const char *sh      = tokens[base_ops + 1]; // "lsl","lsr","asr","ror"
+        const char *amt_tok = tokens[base_ops + 2]; // e.g. "#12" or "#0x1B"
+        int amt = 0;
+        if (amt_tok[0] == '#') {
+            const char *num = amt_tok + 1;
+            if (num[0]=='0' && (num[1]=='x'||num[1]=='X')) {
+                amt = (int)strtol(num, NULL, 16);
+            } else {
+                amt = atoi(num);
             }
-            else if (strcmp(sh, "lsr") == 0) {
-                I->ops[base_ops - 1].shift     = LSR;
-                I->ops[base_ops - 1].shift_amt = amt;
-            }
-            // you can add ASR, ROR here if desired
         }
+        if      (strcmp(sh,"lsl")==0) I->ops[base_ops-1].shift = LSL;
+        else if (strcmp(sh,"lsr")==0) I->ops[base_ops-1].shift = LSR;
+        else if (strcmp(sh,"asr")==0) I->ops[base_ops-1].shift = ASR;
+        else if (strcmp(sh,"ror")==0) I->ops[base_ops-1].shift = ROR;
+        I->ops[base_ops-1].shift_amt = amt;
     }
+}
 
     return I;
 }
