@@ -1,16 +1,16 @@
 
 
-// src/writer.c
-// ─────────────────
-// Dumps an array of 32-bit words to a binary file.
-
 #include "writer.h"
+#include "encoder.h"
 #include <stdio.h>
 
-int write_output(const char *filename, const uint32_t *words, size_t count) {
+int write_output(const char *filename, IRInstr **words, size_t count) {
     FILE *f = fopen(filename, "wb");
     if (!f) return -1;
-    size_t written = fwrite(words, sizeof *words, count, f);
+    for (size_t i = 0; i < count; i++) {
+        uint32_t code = encode_ir(words[i]);
+        fwrite(&code, sizeof(code), 1, f);
+    }
     fclose(f);
-    return (written == count) ? 0 : -1;
+    return 0;
 }
