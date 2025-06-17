@@ -28,8 +28,8 @@ EMU_SRCS   := \
     emulator/src/decode.c  \
     emulator/src/execute.c
 # We'll strip the path so these compile to main.o, etc.
-EMU_OBJS   := $(notdir $(EMU_SRCS:.c=.o))
-EMU_TARGET := emulate
+EMU_OBJS   := $(EMU_SRCS:.c=.o)
+EMU_TARGET := emulator/emulate
 
 .PHONY: all clean run
 
@@ -50,7 +50,7 @@ $(EMU_TARGET): $(EMU_OBJS)
 	$(CC) $(CFLAGS) $(EMU_INCLUDE) -o $@ $^
 
 # Compile emulator .c → .o
-%.o: emulator/src/%.c
+emulator/src/%.o: emulator/src/%.c
 	$(CC) $(CFLAGS) $(EMU_INCLUDE) -c $< -o $@
 
 # --------------------------------------------------
