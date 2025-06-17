@@ -1,82 +1,69 @@
 
 
-// src/parser.c
-// ─────────────────
-// Builds an IRInstr from tokens and known address, tearing down when done.
-
-#include "parser.h"
+/#include "parser.h"
 #include <stdlib.h>
-#include <stdio.h>
 #include <string.h>
+#include <stdio.h>
 
-// Map string mnemonic → Opcode+CondCode and operand count
-// this is the list used within init mnemonic table
-MnemonicEntry mnemonic_table[MNEMONIC_TABLE_SIZE];
+// Mnemonic table entry
+typedef struct {
+    const char *mnemonic;
+    Opcode      opcode;
+    int         arity;
+} MnemonicEntry;
 
+static MnemonicEntry mnemonic_table[MNEMONIC_TABLE_SIZE];
+
+// djb2 hash
 static uint32_t hash_mnemonic(const char *s) {
-    // djb2 hash function
     uint32_t hash = 5381;
     int c;
-    while ((c = *s++))
-        hash = ((hash << 5) + hash) + c; // hash * 33 + c
+    while ((c = *s++)) hash = ((hash << 5) + hash) + c;
     return hash;
 }
 
-
 void init_mnemonic_table(void) {
-
-    // defines a list of structs, mnemonic; opcode; arity (number of tokens left to parse)
-    struct {
-        const char *mnemonic;
-        Opcode opcode;
-        int arity;
-    } entries[] = {
-        {"add", OP_ADD, 3}, {"adds", OP_ADDS, 3},
-        {"sub", OP_SUB, 3}, {"subs", OP_SUBS, 3},
-        {"and", OP_AND, 3}, {"ands", OP_ANDS, 3},
-        {"orr", OP_ORR, 3}, {"eor", OP_EOR, 3},
-        {"bic", OP_BIC, 3}, {"bics", OP_BICS, 3},
-        {"orn", OP_ORN, 3}, {"eon", OP_EON, 3},
-        {"cmp", OP_CMP, 2}, {"cmn", OP_CMN, 2},
-        {"neg", OP_NEG, 2}, {"negs", OP_NEGS, 2},
-        {"tst", OP_ANDS, 2}, {"mvn", OP_MVN, 2},
-        {"mov", OP_MOV, 2}, {"movz", OP_MOVZ, 2},
-        {"movn", OP_MOVN, 2}, {"movk", OP_MOVK, 2},
-        {"mul", OP_MUL, 3}, {"madd", OP_MADD, 4},
-        {"msub", OP_MSUB, 4}, {"mneg", OP_MNEG, 3},
-        {"b", OP_B, 1}, {"br", OP_BR, 1},
-        {"ldr", OP_LDR, 2}, {"str", OP_STR, 2},
-        {".int", OP_INT, 1},
+    struct { const char *m; Opcode op; int ar; } entries[] = {
+        {"add", OP_ADD, 3},   {"adds", OP_ADDS, 3},
+        {"sub", OP_SUB, 3},   {"subs", OP_SUBS, 3},
+        {"and", OP_AND, 3},   {"ands", OP_ANDS, 3},
+        {"orr", OP_ORR, 3},   {"eor", OP_EOR, 3},
+        {"bic", OP_BIC, 3},   {"bics",OP_BICS,3},
+        {"orn", OP_ORN, 3},   {"eon", OP_EON, 3},
+        {"cmp", OP_CMP, 2},   {"cmn", OP_CMN, 2},
+        {"neg", OP_NEG, 2},   {"negs",OP_NEGS,2},
+        {"tst", OP_ANDS,2},   {"mvn", OP_MVN, 2},
+        {"mov", OP_MOV, 2},   {"movz",OP_MOVZ,2},
+        {"movn",OP_MOVN,2},   {"movk",OP_MOVK,2},
+        {"mul", OP_MUL, 3},   {"madd",OP_MADD,4},
+        {"msub",OP_MSUB,4},   {"mneg",OP_MNEG,3},
+        {"b",   OP_B,   1},   {"br",  OP_BR,  1},
+        {"ldr", OP_LDR, 2},   {"str", OP_STR, 2},
+        {".int",OP_INT, 1}
     };
-
-
-    for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
-        uint32_t hash = hash_mnemonic(entries[i].mnemonic); // computes a hash based on the mnemonic e.g "add"
-        uint32_t idx = hash % MNEMONIC_TABLE_SIZE; // modulos the hash so it lies with the mnemonic list
-        // linear probing if this spot in the list is taken, we take the next available place (this stops collisions)
-        while (mnemonic_table[idx].mnemonic != NULL) {
-            idx = (idx + 1) % MNEMONIC_TABLE_SIZE; 
+    size_t n = sizeof(entries)/sizeof(entries[0]);
+    for (size_t i = 0; i < n; i++) {
+        uint32_t h = hash_mnemonic(entries[i].m);
+        uint32_t idx = h % MNEMONIC_TABLE_SIZE;
+        while (mnemonic_table[idx].mnemonic) {
+            idx = (idx + 1) % MNEMONIC_TABLE_SIZE;
         }
-        // setting the value at this index for easy access
         mnemonic_table[idx] = (MnemonicEntry){
-            .mnemonic = entries[i].mnemonic,
-            .opcode = entries[i].opcode,
-            .arity = entries[i].arity
+            .mnemonic = entries[i].m,
+            .opcode   = entries[i].op,
+            .arity    = entries[i].ar
         };
     }
 }
 
-// For regular mnemonics
 static bool lookup_mnemonic(const char *m, Opcode *out_op, int *out_arity) {
-    uint32_t hash = hash_mnemonic(m);
-    uint32_t idx = hash % MNEMONIC_TABLE_SIZE;
-
-    // searches the list until we find the mnemonic by reverse engineering the linear probing
+    uint32_t h = hash_mnemonic(m);
+    uint32_t idx = h % MNEMONIC_TABLE_SIZE;
     for (int i = 0; i < MNEMONIC_TABLE_SIZE; i++) {
-        const MnemonicEntry *entry = &mnemonic_table[idx];
-        if (entry->mnemonic && strcmp(entry->mnemonic, m) == 0) {
-            *out_op = entry->opcode;
-            *out_arity = entry->arity;
+        MnemonicEntry *e = &mnemonic_table[idx];
+        if (e->mnemonic && strcmp(e->mnemonic, m) == 0) {
+            *out_op    = e->opcode;
+            *out_arity = e->arity;
             return true;
         }
         idx = (idx + 1) % MNEMONIC_TABLE_SIZE;
@@ -85,145 +72,30 @@ static bool lookup_mnemonic(const char *m, Opcode *out_op, int *out_arity) {
 }
 
 bool mnemonic_to_opcode(const char *m, Opcode *out_op, CondCode *out_cond, int *out_arity) {
-    // Handle conditional branches
+    // conditional branches b.<cond>
     if (strncmp(m, "b.", 2) == 0) {
-        *out_op = OP_B_COND;
+        *out_op    = OP_B_COND;
         *out_arity = 1;
-
-        const char *cond = m + 2;
-        if      (strcmp(cond, "eq") == 0) *out_cond = COND_EQ;
-        else if (strcmp(cond, "ne") == 0) *out_cond = COND_NE;
-        else if (strcmp(cond, "ge") == 0) *out_cond = COND_GE;
-        else if (strcmp(cond, "lt") == 0) *out_cond = COND_LT;
-        else if (strcmp(cond, "gt") == 0) *out_cond = COND_GT;
-        else if (strcmp(cond, "le") == 0) *out_cond = COND_LE;
-        else if (strcmp(cond, "al") == 0) *out_cond = COND_AL;
+        const char *c = m + 2;
+        if      (!strcmp(c,"eq")) *out_cond = COND_EQ;
+        else if (!strcmp(c,"ne")) *out_cond = COND_NE;
+        else if (!strcmp(c,"ge")) *out_cond = COND_GE;
+        else if (!strcmp(c,"lt")) *out_cond = COND_LT;
+        else if (!strcmp(c,"gt")) *out_cond = COND_GT;
+        else if (!strcmp(c,"le")) *out_cond = COND_LE;
+        else if (!strcmp(c,"al")) *out_cond = COND_AL;
         else return false;
         return true;
     }
-
-    // else we have a regular mnemonic we can look up
     return lookup_mnemonic(m, out_op, out_arity);
 }
 
-/**
- * Parse one instruction’s tokens into a new IRInstr.
- */
-
- static Operand parse_register(const char *tok) {
-    Operand op = { .type = OP_TYPE_REG, .shift = SHIFT_NONE, .shift_amt = 0 };
-    if (tok[0] == 'x' || tok[0] == 'w') {
-        op.reg.is_64 = (tok[0] == 'x');
-        if (strcmp(tok + 1, "zr") == 0) {
-            op.reg.reg_no = 31;
-        } else {
-            op.reg.reg_no = atoi(tok + 1);
-        }
-    } else if (strcmp(tok, "sp") == 0) {
-        op.reg.is_64 = true;
-        op.reg.reg_no = 31;
-    } else if (strcmp(tok, "wsp") == 0) {
-        op.reg.is_64 = false;
-        op.reg.reg_no = 31;
-    }
-    return op;
-}
-
-static Operand parse_immediate(const char *tok) {
-    Operand op = { .type = OP_TYPE_IMM, .shift = SHIFT_NONE, .shift_amt = 0 };
-    if (tok[0] == '#') {
-        if (strstr(tok, "0x")) {
-            sscanf(tok + 1, "%lx", (unsigned long *)&op.imm);
-        } else {
-            sscanf(tok + 1, "%ld", &op.imm);
-        }
-    }
-    return op;
-}
-
-static Operand parse_label(const char *tok) {
-    Operand op = { .type = OP_TYPE_LABEL, .shift = SHIFT_NONE, .shift_amt = 0 };
-    op.label = strdup(tok);
-    return op;
-}
-
-static Operand parse_mem_operand(const char *tok) {
-    Operand op = { .type = OP_TYPE_MEM };
-    char base[16] = {0}, index[16] = {0}, label[64] = {0};
-    int offset = 0;
-
-    if (tok[0] == '=') {
-        // Literal pool: =label
-        op.mem.mode = AM_LITERAL;
-        op.mem.label = strdup(tok + 1);
-        return op;
-    }
-
-    if (tok[0] == '[') {
-        // Memory operand
-        if (strchr(tok, ']') == NULL) {
-            fprintf(stderr, "Invalid memory operand: %s\n", tok);
-            return op;
-        }
-
-        // Normalize input by stripping brackets and ! or comma/offset
-        // Examples:
-        //   [x0]            → base=x0
-        //   [x0, #4]        → base=x0, offset=4
-        //   [x0, x1]        → base=x0, index=x1
-        //   [x0, #4]!       → base=x0, offset=4, mode=PRE_INDEX
-        //   [x0], #4        → base=x0, offset=4, mode=POST_INDEX
-
-        if (strchr(tok, ']') < strchr(tok, '!')) {
-            // Pre-index: [x0, #4]!
-            sscanf(tok, "[%15[^,], #%d]!", base, &offset);
-            op.mem.mode = AM_PRE_INDEX;
-            op.mem.offset = offset;
-        } else if (strchr(tok, ']') && strstr(tok, "],")) {
-            // Post-index: [x0], #4
-            sscanf(tok, "[%15[^]]], #%d", base, &offset);
-            op.mem.mode = AM_POST_INDEX;
-            op.mem.offset = offset;
-        } else if (strchr(tok, ',') && strchr(tok, '#')) {
-            // Unsigned offset: [x0, #4]
-            sscanf(tok, "[%15[^,], #%d]", base, &offset);
-            op.mem.mode = AM_UNSIGNED;
-            op.mem.offset = offset;
-        } else if (strchr(tok, ',') && !strchr(tok, '#')) {
-            // Register offset: [x0, x1]
-            sscanf(tok, "[%15[^,], %15[^]]]", base, index);
-            op.mem.mode = AM_REG_OFFSET;
-        } else {
-            // Simple [x0]
-            sscanf(tok, "[%15[^]]]", base);
-            op.mem.mode = AM_UNSIGNED;
-            op.mem.offset = 0;
-        }
-
-        // Parse base reg
-        Operand base_op = parse_register(base);
-        op.mem.base_reg = base_op.reg.reg_no;
-
-        // Parse index reg if present
-        if (index[0]) {
-            Operand idx_op = parse_register(index);
-            op.mem.index_reg = idx_op.reg.reg_no;
-        }
-
-        return op;
-    }
-
-    return (Operand){0}; // Fallback
-}
-
-
-static Operand parse_operand(const char *tok) {
-    if (tok[0] == '#') return parse_immediate(tok); // if it is immediate
-    if (tok[0] == '=' || tok[0] == '[') return parse_mem_operand(tok); // if it is memory
-    if (tok[0] == 'x' || tok[0] == 'w' || strcmp(tok, "sp") == 0 || strcmp(tok, "wsp") == 0) // if it is a register
-        return parse_register(tok);
-    return parse_label(tok); // assume label if not immediate or register
-}
+// Forward
+static Operand parse_register(const char *tok);
+static Operand parse_immediate(const char *tok);
+static Operand parse_label(const char *tok);
+static Operand parse_mem_operand(const char *tok);
+static Operand parse_operand(const char *tok);
 
 IRInstr *parse_ir(char **tokens, int count, uint32_t address) {
     IRInstr *I = calloc(1, sizeof *I);
@@ -236,28 +108,128 @@ IRInstr *parse_ir(char **tokens, int count, uint32_t address) {
         return NULL;
     }
 
-    // 2) loop over operands 1..num_ops and fill I->ops[i]
-    //    use helper parse_operand(tokens[idx++], &I->ops[i]);
+    // 2) parse the fixed number of operands
+    for (int i = 0; i < I->num_ops; i++) {
+        I->ops[i] = parse_operand(tokens[i + 1]);
+    }
 
-     for (int i = 0; i < I->num_ops; i++) {
-        I->ops[i] = parse_operand(tokens[i + 1]); // operands follow the mnemonic
+    // 3) Optional shift suffix on last operand:
+    //    e.g. add x0, x1, #5, lsl #12
+    {
+        int base_ops = I->num_ops;
+        // we need at least: mnemonic + base_ops + shift + amount
+        if (count >= base_ops + 3) {
+            const char *sh = tokens[base_ops + 1];     // "lsl" or "lsr"
+            const char *amt_tok = tokens[base_ops + 2];// "#12"
+            int amt = atoi(amt_tok + 1);               // skip '#'
+            if (strcmp(sh, "lsl") == 0) {
+                I->ops[base_ops - 1].shift     = LSL;
+                I->ops[base_ops - 1].shift_amt = amt;
+            }
+            else if (strcmp(sh, "lsr") == 0) {
+                I->ops[base_ops - 1].shift     = LSR;
+                I->ops[base_ops - 1].shift_amt = amt;
+            }
+            // you can add ASR, ROR here if desired
+        }
     }
 
     return I;
 }
 
-/**
- * Free an IRInstr and its internal strings.
- */
 void free_ir(IRInstr *instr) {
     for (int i = 0; i < instr->num_ops; i++) {
         Operand *op = &instr->ops[i];
-        if (op->type == OP_TYPE_LABEL) {
-            free(op->label);
-        }
-        if (op->type == OP_TYPE_MEM && op->mem.mode == AM_LITERAL) {
-            free(op->mem.label);
-        }
+        if (op->type == OP_TYPE_LABEL) free(op->label);
+        if (op->type == OP_TYPE_MEM && op->mem.mode == AM_LITERAL) free(op->mem.label);
     }
     free(instr);
+}
+
+//=== parse_register ===
+static Operand parse_register(const char *tok) {
+    Operand op = { .type = OP_TYPE_REG, .shift = SHIFT_NONE, .shift_amt = 0 };
+    if (tok[0]=='x' || tok[0]=='w') {
+        op.reg.is_64 = (tok[0]=='x');
+        if (!strcmp(tok+1,"zr")) op.reg.reg_no = 31;
+        else op.reg.reg_no = atoi(tok+1);
+    } else if (!strcmp(tok,"sp")) {
+        op.reg.is_64 = true;  op.reg.reg_no = 31;
+    } else if (!strcmp(tok,"wsp")) {
+        op.reg.is_64 = false; op.reg.reg_no = 31;
+    }
+    return op;
+}
+
+//=== parse_immediate ===
+static Operand parse_immediate(const char *tok) {
+    Operand op = { .type = OP_TYPE_IMM, .shift = SHIFT_NONE, .shift_amt = 0 };
+    if (tok[0]=='#') {
+        if (strstr(tok,"0x")) sscanf(tok+1, "%lx", (unsigned long*)&op.imm);
+        else                    sscanf(tok+1, "%ld", &op.imm);
+    }
+    return op;
+}
+
+//=== parse_label ===
+static Operand parse_label(const char *tok) {
+    Operand op = { .type = OP_TYPE_LABEL, .shift = SHIFT_NONE, .shift_amt = 0 };
+    op.label = strdup(tok);
+    return op;
+}
+
+//=== parse_mem_operand ===
+static Operand parse_mem_operand(const char *tok) {
+    Operand op = { .type = OP_TYPE_MEM, .shift = SHIFT_NONE, .shift_amt = 0 };
+    if (tok[0] == '=') {
+        op.mem.mode  = AM_LITERAL;
+        op.mem.label = strdup(tok+1);
+        return op;
+    }
+    // Expect forms: [base], [base,#off], [base,#off]!, [base],#off, [base,index]
+    if (tok[0] == '[') {
+        int offset = 0;
+        char base[16] = {0}, index[16] = {0};
+        if (strchr(tok,']') && strchr(tok,'!')) {
+            // pre-index
+            sscanf(tok, "[%15[^,],#%d]!", base, &offset);
+            op.mem.mode = AM_PRE_INDEX;
+        } else if (strstr(tok, "],#")) {
+            // post-index
+            sscanf(tok, "[%15[^]]],#%d", base, &offset);
+            op.mem.mode = AM_POST_INDEX;
+        } else if (strchr(tok, ',') && strchr(tok, '#')) {
+            // unsigned offset
+            sscanf(tok, "[%15[^,],#%d]", base, &offset);
+            op.mem.mode = AM_UNSIGNED;
+        } else if (strchr(tok, ',') && !strchr(tok, '#')) {
+            // register offset
+            sscanf(tok, "[%15[^,],%15[^]]]", base, index);
+            op.mem.mode = AM_REG_OFFSET;
+        } else {
+            // simple [base]
+            sscanf(tok, "[%15[^]]]", base);
+            op.mem.mode = AM_UNSIGNED;
+        }
+        // parse regs
+        Operand r = parse_register(base);
+        op.mem.base_reg = r.reg.reg_no;
+        if (index[0]) {
+            Operand idx = parse_register(index);
+            op.mem.index_reg = idx.reg.reg_no;
+        } else {
+            op.mem.index_reg = 0;
+        }
+        op.mem.offset = offset;
+    }
+    return op;
+}
+
+// dispatch parse
+static Operand parse_operand(const char *tok) {
+    if (tok[0] == '#')      return parse_immediate(tok);
+    if (tok[0] == '=' || tok[0] == '[') return parse_mem_operand(tok);
+    if (tok[0]=='x'||tok[0]=='w'||!strcmp(tok,"sp")||!strcmp(tok,"wsp"))
+        return parse_register(tok);
+    return parse_label(tok);
 }
