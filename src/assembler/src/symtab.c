@@ -13,3 +13,13 @@ void symtab_init(SymTab *st) {
     st->count    = 0;
     st->capacity = 0;
 }
+
+void symtab_destroy(SymTab *st) {
+    for (size_t i = 0; i < st->count; i++) {
+        free(st->entries[i].label);
+    }
+    free(st->entries);
+    st->entries = NULL;
+    st->count   = 0;
+    st->capacity= 0;
+}
