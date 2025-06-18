@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <inttypes.h>
-
+#include <ctype.h>
 
 // Mnemonic table entry
 typedef struct {
@@ -204,44 +204,56 @@ static Operand parse_mem_operand(const char *tok) {
         int offset = 0;
         char base[16] = {0}, index[16] = {0};
 
-        if (strchr(tok, ']') && strchr(tok, '!')) {
-            // pre-indexed: [xN,#imm]!
-            sscanf(tok, "[%15[^,],", base);
-            char *hash = strchr(tok, '#');
-            if (hash) offset = (int)strtol(hash + 1, NULL, 0);
-            op.mem.mode = AM_PRE_INDEX;
-            printf("→ Detected pre-indexed. base='%s', offset=%d\n", base, offset);
-        } else if (strstr(tok, "],#")) {
-            // post-indexed: [xN],#imm
+        // First, explicitly check for post-indexed form
+        if (strchr(tok, ']') && strchr(tok, ',') && strchr(tok, '#') && strchr(tok, '[') < strchr(tok, ']') && strchr(tok, ']') < strchr(tok, '#')) {
+            // Post-indexed: [xN],#imm
             sscanf(tok, "[%15[^]]", base);
             char *hash = strchr(tok, '#');
             if (hash) offset = (int)strtol(hash + 1, NULL, 0);
             op.mem.mode = AM_POST_INDEX;
             printf("→ Detected post-indexed. base='%s', offset=%d\n", base, offset);
-        } else if (strchr(tok, ',') && strchr(tok, '#')) {
-            // unsigned offset: [xN,#imm]
+        }
+
+        // Pre-indexed: [xN,#imm]!
+        else if (strchr(tok, ']') && strchr(tok, '!')) {
+            sscanf(tok, "[%15[^,],", base);
+            char *hash = strchr(tok, '#');
+            if (hash) offset = (int)strtol(hash + 1, NULL, 0);
+            op.mem.mode = AM_PRE_INDEX;
+            printf("→ Detected pre-indexed. base='%s', offset=%d\n", base, offset);
+        }
+
+        // Unsigned offset: [xN,#imm]
+        else if (strchr(tok, ',') && strchr(tok, '#')) {
             sscanf(tok, "[%15[^,]", base);
             char *hash = strchr(tok, '#');
             if (hash) offset = (int)strtol(hash + 1, NULL, 0);
             op.mem.mode = AM_UNSIGNED;
             printf("→ Detected unsigned offset. base='%s', offset=%d\n", base, offset);
-        } else if (strchr(tok, ',') && !strchr(tok, '#')) {
-            // register offset: [xN, xM]
+        }
+
+        // Register offset: [xN,xM]
+        else if (strchr(tok, ',') && !strchr(tok, '#')) {
             sscanf(tok, "[%15[^,],%15[^]]]", base, index);
             op.mem.mode = AM_REG_OFFSET;
             printf("→ Detected reg offset. base='%s', index='%s'\n", base, index);
-        } else {
-            // simple base: [xN]
+        }
+
+        // Simple base: [xN]
+        else {
             sscanf(tok, "[%15[^]]]", base);
             op.mem.mode = AM_UNSIGNED;
             printf("→ Detected simple base. base='%s'\n", base);
         }
 
+        // Register parsing
         Operand r = parse_register(base);
         op.mem.base_reg = r.reg.reg_no;
 
         if (index[0]) {
-            Operand idx = parse_register(index);
+            char *index_trimmed = index;
+            while (isspace((unsigned char)*index_trimmed)) index_trimmed++;
+            Operand idx = parse_register(index_trimmed);
             op.mem.index_reg = idx.reg.reg_no;
         } else {
             op.mem.index_reg = 0;
@@ -249,11 +261,13 @@ static Operand parse_mem_operand(const char *tok) {
 
         op.mem.offset = offset;
         printf("→ Final offset set to %" PRId64 "\n", op.mem.offset);
-
     }
+
+
 
     return op;
 }
+
 
 
 // dispatch parse

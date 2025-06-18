@@ -267,7 +267,7 @@ case OP_LDR: case OP_STR: {
     Operand mem  = I->ops[1];
 
     if (mem.type == OP_TYPE_IMM) {
-        // === Literal Load ===
+        // === Literal Load === (PC-relative)
         int32_t off19 = ((int32_t)mem.imm - (int32_t)I->address) >> 2;
         uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
         w = (sf << 30)
@@ -278,59 +278,78 @@ case OP_LDR: case OP_STR: {
     }
 
     uint32_t rn = mem.mem.base_reg;
-    uint32_t size = sf ? 0b11 : 0b10;
 
     switch (mem.mem.mode) {
         case AM_UNSIGNED: {
+          printf("UNSIGNEDINDEX");
             // === Unsigned Offset ===
             uint32_t imm12 = (sf ? mem.mem.offset / 8 : mem.mem.offset / 4) & 0xFFF;
-            w = (size << 30)
-              | (0b11111001010 << 21)  // bits 31–21 for LDR/STR Unsigned Offset
-              | (imm12 << 10)
-              | (rn << 5)
-              | rt;
-            printf("uNSIGNED");
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110010, 29, 23)
+              | BITS(L, 22, 22)
+              | BITS(imm12, 21, 10)
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);    
             break;
         }
+
         case AM_PRE_INDEX: {
             // === Pre-indexed ===
+            printf("PREINDEX");
             int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
-            w = (size << 30)
-              | (0b111110 << 24)
-              | (0b011 << 21)                 // addressing mode for pre-indexed
-              | ((is_load ? 1 : 0) << 22)
-              | (simm9 << 12)
-              | (rn << 5)
-              | rt;
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110000, 29, 23)    
+              | BITS(L, 22, 22)      
+              | BITS(0b0, 21, 21)          
+              | BITS(simm9, 20, 12)    
+              | BITS(0b11, 11, 10)   
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);            
             break;
         }
+
         case AM_POST_INDEX: {
+          printf("POSTINDEX");
             // === Post-indexed ===
             int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
-            w = (size << 30)
-              | (0b111110 << 24)
-              | (0b001 << 21)                 // addressing mode for post-indexed
-              | ((is_load ? 1 : 0) << 22)
-              | (simm9 << 12)
-              | (rn << 5)
-              | rt;
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110000, 29, 23)    
+              | BITS(L, 22, 22)      
+              | BITS(0b0, 21, 21)          
+              | BITS(simm9, 20, 12)    
+              | BITS(0b01, 11, 10)   
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);     
             break;
         }
+
         case AM_REG_OFFSET: {
-            // === Register Offset ===
-            uint32_t rm = mem.mem.index_reg;
-            w = (size << 30)
-              | (0b111110 << 24)
-              | (0b010 << 21)                 // addressing mode for register offset
-              | ((is_load ? 1 : 0) << 22)
-              | (rm << 16)
-              | (0 << 12)                     // option = 0b000 (LSL)
-              | (rn << 5)
-              | rt;
-            break;
-        }
+          printf("REGINDEX");
+    uint32_t rm = mem.mem.index_reg;   // x22 → 22
+    uint32_t L = is_load ? 1 : 0;
+
+    w = BITS(0b1, 31, 31)
+      | BITS(sf, 30, 30)
+      | BITS(0b1110000, 29, 23)    
+      | BITS(L, 22, 22)      
+      | BITS(0b1, 21, 21)          
+      | BITS(rm, 20, 16)              
+      | BITS(0b011010, 15, 10)       
+      | BITS(rn, 9, 5)        
+      | BITS(rt, 4, 0);            
+    break;
+}
+
+
         default:
-            // fallback or error
+            // Unsupported mode
+            fprintf(stderr, "Unsupported memory addressing mode\n");
             break;
     }
     break;
