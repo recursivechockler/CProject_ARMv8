@@ -1,4 +1,6 @@
 // src/tokenizer.c
+// ─────────────────
+// Implements a tokenizer to split a line of assembly code into a sequence of strings (tokens).
 
 #include "tokenizer.h"
 #include <stdlib.h>
@@ -76,18 +78,29 @@ char **tokenize_line(const char *line, int *out_count) {
 
         if (count == capacity) {
             capacity *= 2;
-            tokens = realloc(tokens, capacity * sizeof *tokens);
+            tokens = realloc(tokens, capacity * sizeof(*tokens));
         }
         tokens[count++] = token;
     }
 
+    // Return the final count and the array of tokens.
     *out_count = count;
     return tokens;
 }
 
+/**
+ * @brief Frees the memory allocated by tokenize_line.
+ * This function must be called to prevent memory leaks.
+ *
+ * @param tokens The array of token strings to free.
+ * @param count The number of tokens in the array.
+ */
 void free_tokens(char **tokens, int count) {
+    if (!tokens) return;
+    // 1. First, free each individual token string that was allocated with strdup().
     for (int i = 0; i < count; i++) {
         free(tokens[i]);
     }
+    // 2. Finally, free the array that held the pointers to the tokens.
     free(tokens);
 }
