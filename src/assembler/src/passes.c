@@ -85,6 +85,7 @@ int second_pass(const char *file_in, const char *file_out, SymTab *symtab) {
     fclose(f);
 
     // write binary
+    fprintf(stderr, ">> Writing %zu instructions to %s\n", count, file_out);
     write_output(file_out, list, count);
 
     // cleanup
