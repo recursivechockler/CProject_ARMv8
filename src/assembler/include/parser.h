@@ -20,7 +20,7 @@ typedef enum {
 } Opcode;
 
 // Condition codes
-typedef enum { COND_EQ, COND_NE, COND_GE, COND_LT, COND_GT, COND_LE, COND_AL } CondCode;
+typedef enum { COND_EQ = 0, COND_NE = 1, COND_GE = 10, COND_LT = 11, COND_GT = 12, COND_LE = 13, COND_AL = 14} CondCode;
 
 // Addressing modes for memory operands
 typedef enum { AM_UNSIGNED, AM_PRE_INDEX, AM_POST_INDEX, AM_REG_OFFSET, AM_LITERAL } AddrMode;

@@ -283,7 +283,7 @@ uint32_t encode_ir(const IRInstr *I) {
       }
       case OP_BR: { // Unconditional branch to a register address
         uint32_t xn = I->ops[0].reg.reg_no; // The register holding the target address.
-        w = BITS(0b1101011,31,25) // Opcode for branch to register (BR)
+        w = BITS(0b1101011000011111000000,31,10) // Opcode for branch to register (BR)
           | BITS(xn,9,5)          // Rn register
           | 0;                    // Other bits are zero
         break;
