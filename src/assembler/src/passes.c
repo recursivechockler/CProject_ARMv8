@@ -27,8 +27,8 @@ int first_pass(const char *file_in, SymTab *symtab) {
 
     char *line = NULL;
     size_t len = 0;
-    ssize_t read;
-    uint32_t addr = 0; // The location counter, starting at address 0.
+    size_t read;
+    uint32_t addr = 0;
 
     // Read the input file line by line.
     while ((read = getline(&line, &len, f)) != -1) {
@@ -77,8 +77,8 @@ int second_pass(const char *file_in, const char *file_out, SymTab *symtab) {
 
     char *line = NULL;
     size_t len = 0;
-    ssize_t read;
-    uint32_t addr = 0; // Location counter, re-initialized for the second pass.
+    size_t read;
+    uint32_t addr = 0;
 
     // Create a dynamic list to hold all the parsed instructions (IR) in memory.
     IRInstr **list = NULL;

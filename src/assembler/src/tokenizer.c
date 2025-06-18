@@ -6,49 +6,82 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdbool.h>
 
-/**
- * @brief Splits a line of text into an array of tokens.
- * This function treats whitespace and commas as delimiters. The caller is responsible
- * for freeing the returned array and its contents by calling free_tokens().
- *
- * @param line The null-terminated string to tokenize.
- * @param out_count A pointer to an integer where the number of found tokens will be stored.
- * @return A dynamically allocated array of dynamically allocated strings. Returns NULL on error.
- */
+// Helper: skip spaces and commas
+static void skip_delimiters(const char **p) {
+    while (**p && (isspace(**p) || **p == ',')) (*p)++;
+}
+
+// Splits a line into tokens on whitespace *or* commas.
+// Groups memory operands like "[x4], #8" or "[x4, #8]!" as single tokens.
 char **tokenize_line(const char *line, int *out_count) {
-    // 1) Pre-process the line. We need a writable copy because strtok_r modifies its input.
-    char *copy = strdup(line);
-    // To simplify tokenizing, we normalize the line by replacing all commas with spaces.
-    // This allows us to split on just whitespace characters later.
-    for (char *p = copy; *p; ++p) {
-        if (*p == ',') *p = ' ';
-    }
+    int capacity = 8, count = 0;
+    char **tokens = malloc(capacity * sizeof *tokens);
+    const char *p = line;
 
-    // 2) Tokenize the modified string using whitespace as delimiters.
-    int    capacity = 8; // Initial capacity for the tokens array.
-    int    count    = 0;
-    char **tokens   = malloc(capacity * sizeof(*tokens));
-    char  *saveptr; // Used by strtok_r to maintain state between calls.
-    char  *tok;
+    while (*p) {
+        skip_delimiters(&p);
+        if (*p == '\0') break;
 
-    // Get the first token. Delimiters are space, tab, carriage return, and newline.
-    tok = strtok_r(copy, " \t\r\n", &saveptr);
-    while (tok) {
-        // If the token array is full, double its capacity.
+        const char *start = p;
+        char *token = NULL;
+
+        if (*p == '[') {
+            // Start of memory operand
+            const char *mem_start = p;
+            int brackets = 1;
+            p++;  // skip '['
+
+            while (*p && brackets > 0) {
+                if (*p == '[') brackets++;
+                else if (*p == ']') brackets--;
+                p++;
+            }
+
+            // Include trailing '!' (pre-indexed)
+            if (*p == '!') p++;
+
+            // Include post-index if ", #imm" follows
+            const char *after_bracket = p;
+            const char *post = after_bracket;
+            skip_delimiters(&post);
+
+            if (*post == '#' || (*post && post[0] == '-' && post[1] == '#')) {
+                // Extend to include ", #imm"
+                while (*p && *p != '\0' && *p != '\n') {
+                    if (*p == ',' || isspace(*p)) {
+                        const char *test = p + 1;
+                        skip_delimiters(&test);
+                        if (*test == '#') {
+                            p = test;
+                            while (*p && !isspace(*p) && *p != ',') p++;
+                        }
+                        break;
+                    }
+                    p++;
+                }
+            }
+
+            int len = p - mem_start;
+            token = malloc(len + 1);
+            strncpy(token, mem_start, len);
+            token[len] = '\0';
+        } else {
+            // Normal token (not a memory operand)
+            while (*p && !isspace(*p) && *p != ',') p++;
+            int len = p - start;
+            token = malloc(len + 1);
+            strncpy(token, start, len);
+            token[len] = '\0';
+        }
+
         if (count == capacity) {
             capacity *= 2;
             tokens = realloc(tokens, capacity * sizeof(*tokens));
         }
-        // Create a permanent copy of the token and store it in our array.
-        // This is necessary because the 'copy' buffer will be freed, but we need the tokens to persist.
-        tokens[count++] = strdup(tok);
-
-        // Get the next token from the line.
-        tok = strtok_r(NULL, " \t\r\n", &saveptr);
+        tokens[count++] = token;
     }
-    // The temporary, modified copy of the line is no longer needed.
-    free(copy);
 
     // Return the final count and the array of tokens.
     *out_count = count;

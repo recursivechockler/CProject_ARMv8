@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <inttypes.h>
+#include <ctype.h>
 
 // Defines the structure for an entry in the mnemonic lookup table.
 typedef struct {
@@ -259,58 +261,86 @@ static Operand parse_label(const char *tok) {
  * @brief Parses a memory operand, which can have several complex forms.
  */
 static Operand parse_mem_operand(const char *tok) {
+    printf("parse_mem_operand: tok = '%s'\n", tok);
     Operand op = { .type = OP_TYPE_MEM, .shift = SHIFT_NONE, .shift_amt = 0 };
-    // Handle PC-relative literal loads: `ldr r, =label`.
+
     if (tok[0] == '=') {
         op.mem.mode  = AM_LITERAL;
-        op.mem.label = strdup(tok+1);
+        op.mem.label = strdup(tok + 1);
         return op;
     }
-    // Handle base register addressing modes, which start with '['.
+
     if (tok[0] == '[') {
         int offset = 0;
         char base[16] = {0}, index[16] = {0};
 
-        // Note: The sscanf logic here is simple and expects well-formed input.
-        if (strchr(tok,']') && strchr(tok,'!')) {
-            // Pre-indexed: `[base, #off]!`
-            sscanf(tok, "[%15[^,],#%d]!", base, &offset);
-            op.mem.mode = AM_PRE_INDEX;
-        } else if (strstr(tok, "],#")) {
-            // Post-indexed: `[base], #off`
-            sscanf(tok, "[%15[^]]],#%d", base, &offset);
+        // First, explicitly check for post-indexed form
+        if (strchr(tok, ']') && strchr(tok, ',') && strchr(tok, '#') && strchr(tok, '[') < strchr(tok, ']') && strchr(tok, ']') < strchr(tok, '#')) {
+            // Post-indexed: [xN],#imm
+            sscanf(tok, "[%15[^]]", base);
+            char *hash = strchr(tok, '#');
+            if (hash) offset = (int)strtol(hash + 1, NULL, 0);
             op.mem.mode = AM_POST_INDEX;
-        } else if (strchr(tok, ',') && strchr(tok, '#')) {
-            // Unsigned offset: `[base, #off]`
-            sscanf(tok, "[%15[^,],#%d]", base, &offset);
+            printf("→ Detected post-indexed. base='%s', offset=%d\n", base, offset);
+        }
+
+        // Pre-indexed: [xN,#imm]!
+        else if (strchr(tok, ']') && strchr(tok, '!')) {
+            sscanf(tok, "[%15[^,],", base);
+            char *hash = strchr(tok, '#');
+            if (hash) offset = (int)strtol(hash + 1, NULL, 0);
+            op.mem.mode = AM_PRE_INDEX;
+            printf("→ Detected pre-indexed. base='%s', offset=%d\n", base, offset);
+        }
+
+        // Unsigned offset: [xN,#imm]
+        else if (strchr(tok, ',') && strchr(tok, '#')) {
+            sscanf(tok, "[%15[^,]", base);
+            char *hash = strchr(tok, '#');
+            if (hash) offset = (int)strtol(hash + 1, NULL, 0);
             op.mem.mode = AM_UNSIGNED;
-        } else if (strchr(tok, ',') && !strchr(tok, '#')) {
-            // Register offset: `[base, index]`
+            printf("→ Detected unsigned offset. base='%s', offset=%d\n", base, offset);
+        }
+
+        // Register offset: [xN,xM]
+        else if (strchr(tok, ',') && !strchr(tok, '#')) {
             sscanf(tok, "[%15[^,],%15[^]]]", base, index);
             op.mem.mode = AM_REG_OFFSET;
-        } else {
-            // Simple base register only: `[base]`
-            sscanf(tok, "[%15[^]]]", base);
-            op.mem.mode = AM_UNSIGNED; // Treat as unsigned with 0 offset.
+            printf("→ Detected reg offset. base='%s', index='%s'\n", base, index);
         }
-        
-        // After parsing the string, parse the captured register names.
+
+        // Simple base: [xN]
+        else {
+            sscanf(tok, "[%15[^]]]", base);
+            op.mem.mode = AM_UNSIGNED;
+            printf("→ Detected simple base. base='%s'\n", base);
+        }
+
+        // Register parsing
         Operand r = parse_register(base);
         op.mem.base_reg = r.reg.reg_no;
+
         if (index[0]) {
-            Operand idx = parse_register(index);
+            char *index_trimmed = index;
+            while (isspace((unsigned char)*index_trimmed)) index_trimmed++;
+            Operand idx = parse_register(index_trimmed);
             op.mem.index_reg = idx.reg.reg_no;
         } else {
             op.mem.index_reg = 0; // No index register.
         }
+
         op.mem.offset = offset;
+        printf("→ Final offset set to %" PRId64 "\n", op.mem.offset);
     }
+
+
+
     return op;
 }
 
-/**
- * @brief Dispatches a token to the correct specific parser based on its format.
- */
+
+
+// dispatch parse
 static Operand parse_operand(const char *tok) {
     if (tok[0] == '#')      return parse_immediate(tok);
     if (tok[0] == '=' || tok[0] == '[') return parse_mem_operand(tok);

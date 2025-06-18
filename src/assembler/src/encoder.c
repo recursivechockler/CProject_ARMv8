@@ -2,6 +2,7 @@
 #include "encoder.h"
 #include <string.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 // Helper macro to mask a value and shift it to its correct position in the instruction word.
 // It isolates bits from 'val' between 'hi' and 'lo' (inclusive) and moves them to position 'lo'.
@@ -288,44 +289,107 @@ uint32_t encode_ir(const IRInstr *I) {
         break;
       }
 
-      // ---- Single Data Transfer (LDR/STR) ----
-      case OP_LDR: case OP_STR: {
-        bool is_load = (I->opcode == OP_LDR);
-        uint32_t sfb  = I->ops[0].reg.is_64 ? 1 : 0; // Size bit (1 for 64-bit, 0 for 32-bit)
-        uint32_t rt   = I->ops[0].reg.reg_no;     // Rt: source/destination register
+      // ---- Single Data Transfer (LDR/STR)  :contentReference[oaicite:4]{index=4}
 
-        // This handles LDR (literal), which is a PC-relative load.
-        if (I->ops[1].type == OP_TYPE_IMM) {
-            // Calculate 19-bit signed offset from PC, scaled by 4.
-            int32_t off19 = (((int32_t)I->ops[1].imm) - (int32_t)I->address) >> 2;
-            uint32_t simm = (uint32_t)(off19 & 0x7FFFF); // Mask to 19 bits
-            w = (sfb << 30)
-              | (0b011000 << 24) // Opcode for LDR (literal)
-              | (simm << 5)      // The 19-bit immediate offset
-              |  rt;             // Rt register
-        } 
-        // This handles LDR/STR with base register + unsigned immediate offset.
-        else {
-            uint32_t L     = is_load ? 1 : 0; // L=1 for Load, L=0 for Store
-            uint32_t U     = 1; // Unsigned offset
-            uint32_t rn    = I->ops[1].mem.base_reg; // Base address register
-            uint32_t off   = I->ops[1].mem.offset;   // Byte offset
-            // Scale the offset by the size of the transfer (8 bytes for 64-bit, 4 for 32-bit).
-            uint32_t imm12 = (sfb ? off/8 : off/4) & 0xFFF;
-            w = (1U        << 31) // Opcode part
-              | (sfb       << 30) // Size
-              | (0b1110010 << 23) // Opcode part
-              | (U         << 23) // Unsigned offset bit
-              | (L         << 22) // Load/Store bit
-              | (imm12     << 10) // Scaled immediate offset
-              | (rn        << 5)  // Base register (Rn)
-              |  rt;            // Source/Destination register (Rt)
-        }
+case OP_LDR: case OP_STR: {
+    bool is_load = (I->opcode == OP_LDR);
+    uint32_t sf  = I->ops[0].reg.is_64 ? 1 : 0;
+    uint32_t rt  = I->ops[0].reg.reg_no;
+    Operand mem  = I->ops[1];
+
+    if (mem.type == OP_TYPE_IMM) {
+        // === Literal Load === (PC-relative)
+        int32_t off19 = ((int32_t)mem.imm - (int32_t)I->address) >> 2;
+        uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
+        w = (sf << 30)
+          | (0b011000 << 24)
+          | (simm << 5)
+          | rt;
         break;
     }
 
-      // ---- .int pseudo-op ----
-      // This is not a real instruction but a directive to embed a raw 32-bit value.
+    uint32_t rn = mem.mem.base_reg;
+
+    switch (mem.mem.mode) {
+        case AM_UNSIGNED: {
+          printf("UNSIGNEDINDEX");
+            // === Unsigned Offset ===
+            uint32_t imm12 = (sf ? mem.mem.offset / 8 : mem.mem.offset / 4) & 0xFFF;
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110010, 29, 23)
+              | BITS(L, 22, 22)
+              | BITS(imm12, 21, 10)
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);    
+            break;
+        }
+
+        case AM_PRE_INDEX: {
+            // === Pre-indexed ===
+            printf("PREINDEX");
+            int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110000, 29, 23)    
+              | BITS(L, 22, 22)      
+              | BITS(0b0, 21, 21)          
+              | BITS(simm9, 20, 12)    
+              | BITS(0b11, 11, 10)   
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);            
+            break;
+        }
+
+        case AM_POST_INDEX: {
+          printf("POSTINDEX");
+            // === Post-indexed ===
+            int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
+            uint32_t L = is_load ? 1 : 0;
+            w = BITS(0b1, 31, 31)
+              | BITS(sf, 30, 30)
+              | BITS(0b1110000, 29, 23)    
+              | BITS(L, 22, 22)      
+              | BITS(0b0, 21, 21)          
+              | BITS(simm9, 20, 12)    
+              | BITS(0b01, 11, 10)   
+              | BITS(rn, 9, 5)        
+              | BITS(rt, 4, 0);     
+            break;
+        }
+
+        case AM_REG_OFFSET: {
+          printf("REGINDEX");
+    uint32_t rm = mem.mem.index_reg;   // x22 → 22
+    uint32_t L = is_load ? 1 : 0;
+
+    w = BITS(0b1, 31, 31)
+      | BITS(sf, 30, 30)
+      | BITS(0b1110000, 29, 23)    
+      | BITS(L, 22, 22)      
+      | BITS(0b1, 21, 21)          
+      | BITS(rm, 20, 16)              
+      | BITS(0b011010, 15, 10)       
+      | BITS(rn, 9, 5)        
+      | BITS(rt, 4, 0);            
+    break;
+}
+
+
+        default:
+            // Unsupported mode
+            fprintf(stderr, "Unsupported memory addressing mode\n");
+            break;
+    }
+    break;
+}
+
+
+
+
+      // ---- .int pseudo-op
       case OP_INT:
         w = (uint32_t)I->ops[0].imm;
         break;
