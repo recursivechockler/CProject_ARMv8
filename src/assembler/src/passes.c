@@ -18,7 +18,7 @@ int first_pass(const char *file_in, SymTab *symtab) {
     if (!f) return -1;
     char *line = NULL;
     size_t len = 0;
-    ssize_t read;
+    size_t read;
     uint32_t addr = 0;
 
     while ((read = getline(&line, &len, f)) != -1) {

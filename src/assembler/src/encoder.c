@@ -2,6 +2,7 @@
 #include "encoder.h"
 #include <string.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 // helpers to mask and shift
 #define BITS(val, hi, lo)  (((val) & (((1ULL<<(hi-lo+1)))-1)) << (lo))
@@ -258,36 +259,82 @@ uint32_t encode_ir(const IRInstr *I) {
       }
 
       // ---- Single Data Transfer (LDR/STR)  :contentReference[oaicite:4]{index=4}
-      case OP_LDR: case OP_STR: {
-        bool is_load = (I->opcode == OP_LDR);
-        uint32_t sf   = I->ops[0].reg.is_64 ? 1 : 0;
-        uint32_t rt   = I->ops[0].reg.reg_no;
 
-        if (I->ops[1].type == OP_TYPE_IMM) {
-            // Literal form: ldr xN, =imm
-            int32_t off19 = (((int32_t)I->ops[1].imm) - (int32_t)I->address) >> 2;
-            uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
-            w = (sf << 30)
-              | (0b011000 << 24)
-              | (simm << 5)
-              | rt;
-        } else {
-            // Unsigned offset form: ldr xN, [xM, #imm]
-            uint32_t L     = is_load ? 1 : 0;
-            uint32_t rn    = I->ops[1].mem.base_reg;
-            uint32_t off   = I->ops[1].mem.offset;
-            uint32_t imm12 = (sf ? off / 8 : off / 4) & 0xFFF;
+case OP_LDR: case OP_STR: {
+    bool is_load = (I->opcode == OP_LDR);
+    uint32_t sf  = I->ops[0].reg.is_64 ? 1 : 0;
+    uint32_t rt  = I->ops[0].reg.reg_no;
+    Operand mem  = I->ops[1];
 
-            w = (sf << 30)             // bit 31: sf
-              | (0b111110 << 24)       // bits 30–25
-              | (0 << 23)              // bit 23 fixed = 0
-              | (L << 22)              // bit 22: L = 1 for load
-              | (imm12 << 10)          // bits 21–10: imm12
-              | (rn << 5)              // bits 9–5: base register
-              | rt;                    // bits 4–0: target register
-        }
+    if (mem.type == OP_TYPE_IMM) {
+        // === Literal Load ===
+        int32_t off19 = ((int32_t)mem.imm - (int32_t)I->address) >> 2;
+        uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
+        w = (sf << 30)
+          | (0b011000 << 24)
+          | (simm << 5)
+          | rt;
         break;
     }
+
+    uint32_t rn = mem.mem.base_reg;
+    uint32_t size = sf ? 0b11 : 0b10;
+
+    switch (mem.mem.mode) {
+        case AM_UNSIGNED: {
+            // === Unsigned Offset ===
+            uint32_t imm12 = (sf ? mem.mem.offset / 8 : mem.mem.offset / 4) & 0xFFF;
+            w = (size << 30)
+              | (0b11111001010 << 21)  // bits 31–21 for LDR/STR Unsigned Offset
+              | (imm12 << 10)
+              | (rn << 5)
+              | rt;
+            printf("uNSIGNED");
+            break;
+        }
+        case AM_PRE_INDEX: {
+            // === Pre-indexed ===
+            int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
+            w = (size << 30)
+              | (0b111110 << 24)
+              | (0b011 << 21)                 // addressing mode for pre-indexed
+              | ((is_load ? 1 : 0) << 22)
+              | (simm9 << 12)
+              | (rn << 5)
+              | rt;
+            break;
+        }
+        case AM_POST_INDEX: {
+            // === Post-indexed ===
+            int32_t simm9 = mem.mem.offset & 0x1FF; // signed 9-bit
+            w = (size << 30)
+              | (0b111110 << 24)
+              | (0b001 << 21)                 // addressing mode for post-indexed
+              | ((is_load ? 1 : 0) << 22)
+              | (simm9 << 12)
+              | (rn << 5)
+              | rt;
+            break;
+        }
+        case AM_REG_OFFSET: {
+            // === Register Offset ===
+            uint32_t rm = mem.mem.index_reg;
+            w = (size << 30)
+              | (0b111110 << 24)
+              | (0b010 << 21)                 // addressing mode for register offset
+              | ((is_load ? 1 : 0) << 22)
+              | (rm << 16)
+              | (0 << 12)                     // option = 0b000 (LSL)
+              | (rn << 5)
+              | rt;
+            break;
+        }
+        default:
+            // fallback or error
+            break;
+    }
+    break;
+}
 
 
 
