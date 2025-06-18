@@ -260,35 +260,37 @@ uint32_t encode_ir(const IRInstr *I) {
       // ---- Single Data Transfer (LDR/STR)  :contentReference[oaicite:4]{index=4}
       case OP_LDR: case OP_STR: {
         bool is_load = (I->opcode == OP_LDR);
-        uint32_t sfb  = I->ops[0].reg.is_64 ? 1 : 0;
+        uint32_t sf   = I->ops[0].reg.is_64 ? 1 : 0;
         uint32_t rt   = I->ops[0].reg.reg_no;
 
         if (I->ops[1].type == OP_TYPE_IMM) {
-            /* literal load: simm19 */
+            // Literal form: ldr xN, =imm
             int32_t off19 = (((int32_t)I->ops[1].imm) - (int32_t)I->address) >> 2;
             uint32_t simm = (uint32_t)(off19 & 0x7FFFF);
-            w = (sfb << 30)
+            w = (sf << 30)
               | (0b011000 << 24)
               | (simm << 5)
-              |  rt;
+              | rt;
         } else {
-            /* unsigned offset form */
+            // Unsigned offset form: ldr xN, [xM, #imm]
             uint32_t L     = is_load ? 1 : 0;
-            uint32_t U     = 1;
             uint32_t rn    = I->ops[1].mem.base_reg;
             uint32_t off   = I->ops[1].mem.offset;
-            uint32_t imm12 = (sfb ? off/8 : off/4) & 0xFFF;
-            w = (1U        << 31)
-              | (sfb       << 30)
-              | (0b1110010 << 23)
-              | (U         << 23)
-              | (L         << 22)
-              | (imm12     << 10)
-              | (rn        << 5)
-              |  rt;
+            uint32_t imm12 = (sf ? off / 8 : off / 4) & 0xFFF;
+
+            w = (sf << 30)             // bit 31: sf
+              | (0b111110 << 24)       // bits 30–25
+              | (0 << 23)              // bit 23 fixed = 0
+              | (L << 22)              // bit 22: L = 1 for load
+              | (imm12 << 10)          // bits 21–10: imm12
+              | (rn << 5)              // bits 9–5: base register
+              | rt;                    // bits 4–0: target register
         }
         break;
     }
+
+
+
 
       // ---- .int pseudo-op
       case OP_INT:

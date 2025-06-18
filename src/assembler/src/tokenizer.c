@@ -4,15 +4,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdbool.h>
+
 
 // Splits a line into tokens on whitespace *or* commas. 
 // Caller must free with free_tokens.
 char **tokenize_line(const char *line, int *out_count) {
     // 1) Make a writable copy and turn commas into spaces
     char *copy = strdup(line);
+    bool inside_brackets = false;
     for (char *p = copy; *p; ++p) {
-        if (*p == ',') *p = ' ';
+        if (*p == '[') inside_brackets = true;
+        if (*p == ']') inside_brackets = false;
+        if (*p == ',' && !inside_brackets) *p = ' ';
     }
+
 
     // 2) Tokenize on whitespace
     int    capacity = 8;
