@@ -154,7 +154,7 @@ uint32_t encode_ir(const IRInstr *I) {
     case OP_ORR: case OP_EOR:
     case OP_BIC: case OP_EON:
     case OP_BICS:
-    case OP_MADD: case OP_MSUB: {
+    case OP_ORN: {
         uint32_t sf = I->ops[0].reg.is_64 ? 1 : 0;
 
         // Special case: ANDS with 2 operands is an alias for TST (Test bits).
@@ -205,26 +205,13 @@ uint32_t encode_ir(const IRInstr *I) {
             break; // Finished with ANDS/TST
         }
 
-        // Handle Multiply-Add and Multiply-Subtract instructions.
-        if (I->opcode == OP_MADD || I->opcode == OP_MSUB) {
-            uint32_t Rm = I->ops[2].reg.reg_no; // Multiplicand register
-            uint32_t Ra = I->ops[3].reg.reg_no; // Addend/Subtrahend register
-            uint32_t Rn = I->ops[1].reg.reg_no; // Multiplier register
-            uint32_t Rd = I->ops[0].reg.reg_no; // Destination register
-            w = BITS(sf,31,31)
-              | BITS(0b00,30,29)      // opc = 00 for this format
-              | BITS(1,28,28)         // M = 1 (distinguishes multiply from logical)
-              | BITS(0b101,27,25)     // Opcode group
-              | BITS(0b1000,24,21)    // opr field for MADD/MSUB
-              | BITS(Rm,20,16)
-              | BITS(Ra,15,10)
-              | BITS(Rn,9,5)
-              | BITS(Rd,4,0);
-            break; // Finished with MADD/MSUB
-        }
+        
 
         // Handle all other logical instructions (AND, ORR, EOR, BIC, ORN, EON).
         uint32_t opc, N; // opc and N fields determine the specific logical operation.
+        if (I->opcode == OP_ORN) {
+          printf("orn");
+        }
         switch (I->opcode) {
             // N=0 for standard operations
             case OP_AND:  opc = 0b00; N = 0; break;
@@ -232,10 +219,10 @@ uint32_t encode_ir(const IRInstr *I) {
             case OP_EOR:  opc = 0b10; N = 0; break;
             // N=1 for negated-operand operations (BIC = AND NOT, ORN = OR NOT, etc.)
             case OP_BIC:  opc = 0b00; N = 1; break;
-            case OP_ORN:  opc = 0b01; N = 1; break;
+            case OP_ORN:  opc = 0b01; N = 1; printf("ran"); break;
             case OP_EON:  opc = 0b10; N = 1; break;
             // BICS is BIC that sets flags, handled by the S-bit (which isn't explicitly set here, assumes IR implies it)
-            case OP_BICS: opc = 0b00; N = 1; break;
+            case OP_BICS: opc = 0b11; N = 1; break;
             default:      opc = 0b00; N = 0; break;
         }
         uint32_t shift = 0;
@@ -264,6 +251,43 @@ uint32_t encode_ir(const IRInstr *I) {
           | BITS(Rd,4,0);         // Destination register
         break;
     }
+
+    // mneg and mull aliases of madd and msub
+
+    // Handle Multiply-Add and Multiply-Subtract instructions.
+    case OP_MADD: case OP_MSUB:
+    case OP_MNEG: case OP_MUL: {
+          uint32_t Ra;
+          uint32_t sf = I->ops[0].reg.is_64 ? 1 : 0;
+          uint32_t Rm = I->ops[2].reg.reg_no; // Multiplicand register
+          if (I->opcode == OP_MADD || OP_MSUB) {
+            Ra = I->ops[3].reg.reg_no;
+          }
+          
+          uint32_t Rn = I->ops[1].reg.reg_no; // Multiplier register
+          uint32_t Rd = I->ops[0].reg.reg_no; // Destination register
+          uint32_t x = 0;
+          if (I->opcode == OP_MSUB || I->opcode == OP_MNEG) {
+            x = 1;
+          }
+          if (I->opcode == OP_MNEG || I->opcode == OP_MUL) {
+            Ra = 0;
+          }
+          w = BITS(sf,31,31)
+            | BITS(0b00,30,29)      // opc = 00 for this format
+            | BITS(1,28,28)         // M = 1 (distinguishes multiply from logical)
+            | BITS(0b101,27,25)     // Opcode group
+            | BITS(0b1000,24,21)    // opr field for MADD/MSUB
+            | BITS(Rm,20,16)
+            | BITS(x, 15, 15)
+            | BITS(Ra,14,10)
+            | BITS(Rn,9,5)
+            | BITS(Rd,4,0);
+          break; // Finished with MADD/MSUB
+        
+
+
+      }
 
       // ---- Branches ----
       case OP_B: { // Unconditional branch to a PC-relative label
@@ -393,6 +417,9 @@ case OP_LDR: case OP_STR: {
       case OP_INT:
         w = (uint32_t)I->ops[0].imm;
         break;
+
+      // cmp cmn
+      // 
 
       default:
         // For any unhandled or unknown opcodes, encode as 0.
