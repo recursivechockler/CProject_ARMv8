@@ -163,17 +163,27 @@ uint32_t encode_ir(const IRInstr *I) {
             if (I->num_ops == 2) { // This is the TST case
                 uint32_t Rn = I->ops[0].reg.reg_no;
                 uint32_t Rm = I->ops[1].reg.reg_no;
+                uint32_t shift;
+                uint32_t imm6 = I->ops[1].shift_amt & 0x3F;
+                switch (I->ops[1].shift) {
+                    case SHIFT_NONE: shift = 0; break;
+                    case LSL:        shift = 0; break;
+                    case LSR:        shift = 1; break;
+                    case ASR:        shift = 2; break;
+                    case ROR:        shift = 3; break;
+                    default:         shift = 0; break;
+                }
                 w = BITS(sf,31,31)
                   | BITS(0b11,30,29)       // opc = ANDS
                   | BITS(0,28,28)          // M = 0 (part of opcode group)
                   | BITS(0b101,27,25)      // Opcode group
                   | BITS(0,24,24)
-                  | BITS(0,23,22)          // shift = LSL
+                  | BITS(shift,23,22)          // shift = LSL
                   | BITS(0,21,21)          // N = 0
                   | BITS(Rm,20,16)         // Second source register
-                  | BITS(0,15,10)          // imm6 = 0
+                  | BITS(imm6,15,10)          // imm6 = 0
                   | BITS(Rn,9,5)           // First source register
-                  | BITS(31,4,0);          // Rd = ZR (31)
+                  | BITS(31,4,0);          // Rd = ZR (31) , ands zero rn op2 == tst rn op2
             }
             // Standard 3-operand ANDS instruction.
             else {
