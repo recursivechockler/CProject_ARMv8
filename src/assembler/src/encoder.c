@@ -271,8 +271,10 @@ uint32_t encode_ir(const IRInstr *I) {
             x = 1;
           }
           if (I->opcode == OP_MNEG || I->opcode == OP_MUL) {
-            Ra = 0;
+            Ra = 31;
           }
+          printf("%d",Ra);
+          
           w = BITS(sf,31,31)
             | BITS(0b00,30,29)      // opc = 00 for this format
             | BITS(1,28,28)         // M = 1 (distinguishes multiply from logical)
