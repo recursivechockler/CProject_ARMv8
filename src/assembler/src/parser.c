@@ -80,6 +80,7 @@ void init_mnemonic_table(void) {
  * @return True if the mnemonic was found, false otherwise.
  */
 static bool lookup_mnemonic(const char *m, Opcode *out_op, int *out_arity) {
+    printf("%s\n",m);
     uint32_t h = hash_mnemonic(m);
     uint32_t idx = h % MNEMONIC_TABLE_SIZE;
     // Probe the hash table for a match.
@@ -88,6 +89,7 @@ static bool lookup_mnemonic(const char *m, Opcode *out_op, int *out_arity) {
         // If a slot is occupied and the mnemonic strings match, we found it.
         if (e->mnemonic && strcmp(e->mnemonic, m) == 0) {
             *out_op    = e->opcode;
+            printf("%d\n",e->opcode);
             *out_arity = e->arity;
             return true;
         }
